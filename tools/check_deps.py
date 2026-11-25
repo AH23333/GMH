@@ -16,13 +16,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "harness"
 
-#: 允许边（蓝图 §2 mermaid 图逐边誊写；L4→L3 已降级为 L4→L2，§1 裁决）
+#: 允许边（蓝图 §2 mermaid 图逐边誊写；L4→L3 已降级为 L4→L2，§1 裁决）。
+#: `session` 为顶层值对象（蓝图 §3 session.py，零依赖）：各层引用它不构成
+#: 分层反向边（蓝图 §2 的 L2→L4 / L4→L2 为运行时注入调用边，非 import 边）。
 ALLOWED_IMPORTERS: dict[str, set[str]] = {
     "protocol": set(),
     "substrate": {"protocol"},
-    "versioning": {"protocol", "substrate"},
+    "versioning": {"protocol", "substrate", "session"},
     "context": {"protocol", "substrate", "versioning"},
-    "governance": {"protocol", "substrate", "versioning"},
+    "governance": {"protocol", "substrate", "versioning", "session"},
     "runtime": {"protocol", "versioning", "context", "governance", "security"},
     "integration": {"runtime"},
     "product": {"protocol", "versioning", "runtime", "integration"},
