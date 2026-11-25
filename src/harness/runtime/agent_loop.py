@@ -159,7 +159,7 @@ class AgentLoop:
     ) -> dict[str, Any]:
         """模型节点：invoke → judgment 落盘 → 解析工具指令（v0 文本协议）。"""
         input_hash = str(state["input_hash"])
-        draft = self._model_port.invoke(input_hash, session)
+        draft = self._invoke_with_retry(input_hash, session)
         self._append_checked(draft, session)
         output_hash = draft.output_hash
         assert output_hash is not None  # 生成型 draft 四元齐（切片 A 看护）
@@ -216,6 +216,20 @@ class AgentLoop:
         return "stop"
 
     # --- 内部 ---
+
+    def _invoke_with_retry(
+        self, input_hash: str, session: SessionContext
+    ) -> Any:
+        """上游偶发形态错重试一次（深度测试实测：reasoning 耗尽 max_tokens
+        的 length 截断偶发——BAILU 踩坑）；重试一次仍败即冒出（不无限重试；
+        熔断/重试归 AgentLoop，适配器 fail-closed 不吞）。
+
+        invoke 幂等安全：content put 幂等重写（D6）、API 调用无本地副作用。
+        """
+        try:
+            return self._model_port.invoke(input_hash, session)
+        except ValueError:
+            return self._model_port.invoke(input_hash, session)
 
     def _append_checked(
         self, draft: EventDraft, session: SessionContext

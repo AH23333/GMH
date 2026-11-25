@@ -65,7 +65,11 @@ def _extract_content(body: JSONValue) -> str:
         raise ValueError(msg)
     content = message.get("content")
     if not isinstance(content, str) or content == "":
-        msg = "message.content 缺失或为空（fail-closed：不产半截 draft）"
+        msg = (
+            "message.content 缺失或为空（fail-closed：不产半截 draft）"
+            f"；finish_reason: {first.get('finish_reason')!r}"
+            f"；响应体摘要: {str(body)[:300]}"
+        )
         raise ValueError(msg)
     return content
 

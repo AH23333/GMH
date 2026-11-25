@@ -244,6 +244,82 @@ class TestDenyFuse:
             loop.run_turn(10_000, session)
 
 
+class TestModelRetry:
+    """上游偶发形态错（如 reasoning 耗尽 max_tokens 的 length 截断——
+    BAILU 深度测试实测踩坑）重试一次：熔断/重试归 AgentLoop。"""
+
+    def make_flaky_loop(
+        self, tmp_path: Path, flaky_factory: Any
+    ) -> tuple[Any, AgentLoop, SessionContext]:
+        """flaky_factory(content_store) -> ModelPort（与主仓库同 content_store）。"""
+        repo = init_repo(tmp_path / "repo")
+        app = bootstrap(repo)
+        session = new_session(app)
+        loop = AgentLoop(
+            assemble=app.assemble,
+            model_port=flaky_factory(app.content_store),
+            dispatcher=ToolDispatcher(app.content_store, {}),
+            ews=app.ews,
+            query=app.query,
+            content_store=app.content_store,
+        )
+        return app, loop, session
+
+    def test_upstream_glitch_retried_once(self, tmp_path: Path) -> None:
+        """第一次 ValueError（length 截断形态）重试一次成功落盘。"""
+
+        class FlakyModelPort:
+            def __init__(self, content_store: ContentStore) -> None:
+                self._content = content_store
+                self.calls = 0
+
+            def invoke(
+                self, input_hash: str, session: SessionContext
+            ) -> EventDraft:
+                self.calls += 1
+                if self.calls == 1:
+                    msg = "message.content 缺失或为空；finish_reason: 'length'"
+                    raise ValueError(msg)
+                ref = self._content.put("重试后真实裁决".encode(), "text")
+                return EventDraft(
+                    event_type="intermediary_judgment",
+                    writer_id=session.writer_id,
+                    uuid_v7=str(uuid_utils.uuid7()),
+                    intent="respond",
+                    decision="allow",
+                    output_kind="text",
+                    input_hash=input_hash,
+                    model="stub-model",
+                    prompt_version="stub-v0",
+                    output_hash=ref.hash,
+                )
+
+        app, loop, session = self.make_flaky_loop(tmp_path, FlakyModelPort)
+        outcome = loop.run_turn(10_000, session)
+        assert outcome.judgment_uuid != ""
+        assert len(app.query.events_of_type("intermediary_judgment")) == 1
+
+    def test_retry_exhausted_raises(self, tmp_path: Path) -> None:
+        """持续形态错：重试一次耗尽后 ValueError 冒出（不无限重试）。"""
+
+        class AlwaysFailModelPort:
+            def __init__(self, content_store: ContentStore) -> None:
+                self._content = content_store
+                self.calls = 0
+
+            def invoke(
+                self, input_hash: str, session: SessionContext
+            ) -> EventDraft:
+                self.calls += 1
+                msg = "message.content 缺失或空；finish_reason: 'length'"
+                raise ValueError(msg)
+
+        _app, loop, session = self.make_flaky_loop(tmp_path, AlwaysFailModelPort)
+        with pytest.raises(ValueError):
+            loop.run_turn(10_000, session)
+        assert loop._model_port.calls == 2
+
+
 class TestWiring:
     def test_loop_takes_real_services(self, tmp_path: Path) -> None:
         """AgentLoop 注入面 = 既有服务（AssembleService/EWS/QueryService/ModelPort）。"""
