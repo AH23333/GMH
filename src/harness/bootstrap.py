@@ -37,6 +37,7 @@ from harness.substrate.redactor import RegexRedactor
 from harness.substrate.view_store import FsViewStore
 from harness.substrate.writer_registry import WriterRegistry, WriterSpec
 from harness.versioning.event_write_service import EventWriteService
+from harness.versioning.query_service import QueryService
 from harness.versioning.replay_service import ReplayResult, ReplayService
 
 DEFAULT_WRITER = "main"
@@ -87,6 +88,7 @@ class App:
     pep: PEP
     ews: EventWriteService
     replay: ReplayService
+    query: QueryService
     writer_id: str
 
 
@@ -146,6 +148,7 @@ def bootstrap(
     ews = EventWriteService(pep, event_store, content_store, view_store, clock, redactor)
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
+    query = QueryService(replay)  # 蓝图 §7.1 第 4 步：只读门面随重放同批
     return App(
         root=root,
         clock=clock,
@@ -158,6 +161,7 @@ def bootstrap(
         pep=pep,
         ews=ews,
         replay=replay,
+        query=query,
         writer_id=writer_id,
     )
 
