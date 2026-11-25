@@ -21,13 +21,24 @@ SRC = ROOT / "src" / "harness"
 #: 分层反向边（蓝图 §2 的 L2→L4 / L4→L2 为运行时注入调用边，非 import 边）。
 #: context（L3，v0.15）同款放行：AssembleService/ViewBuilder 以 SessionContext
 #: 为参数类型，与 versioning/governance 先例一致。
+#: runtime（L5，v0.17）同款放行：ModelPort/AgentLoop 以 SessionContext 为参数
+#: 类型；runtime 依赖 security（EgressProxyClient 注入）+ context（AssembleService
+#: 注入）+ versioning（EWS/PolicyRejected）+ governance（PDP 判定）在蓝图 §2 图内。
 ALLOWED_IMPORTERS: dict[str, set[str]] = {
     "protocol": set(),
     "substrate": {"protocol"},
     "versioning": {"protocol", "substrate", "session"},
     "context": {"protocol", "substrate", "versioning", "session"},
     "governance": {"protocol", "substrate", "versioning", "session"},
-    "runtime": {"protocol", "versioning", "context", "governance", "security"},
+    "runtime": {
+        "protocol",
+        "substrate",
+        "versioning",
+        "context",
+        "governance",
+        "security",
+        "session",
+    },
     "integration": {"runtime"},
     "product": {"protocol", "versioning", "runtime", "integration"},
     "security": {"protocol"},

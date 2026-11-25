@@ -13,6 +13,7 @@ dependencies = [
     "uuid-utils>=2.9",
     "regex>=2024.5",
     "httpx>=0.27",
+    "langgraph>=1.2",
 ]
 
 [dependency-groups]
