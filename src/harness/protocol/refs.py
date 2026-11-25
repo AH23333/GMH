@@ -1,8 +1,13 @@
 """引用类型：ContentRef / ExternalRef / ApprovalRef / Anchor（L0）。"""
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+
+#: ContentRef.hash 身份形态：SHA-256 小写 hex（既是内容身份也是存储文件名，
+#: 格式必须钉死——非 hex 或带路径分隔符的 hash 都是路径穿越/伪造向量）
+_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class ContentRef(BaseModel):
@@ -16,6 +21,14 @@ class ContentRef(BaseModel):
     hash: str
     kind: Literal["text", "binary"]
     media_type: str | None = None
+
+    @field_validator("hash")
+    @classmethod
+    def _check_hash(cls, value: str) -> str:
+        if not _HASH_RE.match(value):
+            msg = "hash 必须为 64 位小写 hex（SHA-256，防伪造与路径穿越）"
+            raise ValueError(msg)
+        return value
 
     @field_validator("media_type")
     @classmethod
