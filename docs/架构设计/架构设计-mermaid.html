@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>架构设计 Mermaid 预览</title>
+<script src="./vendor/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'loose' });
+</script>
+<style>
+body { background: #1a1a1a; color: #e6e6e6; font-family: system-ui, sans-serif; margin: 16px; }
+h1 { font-size: 18px; font-weight: 500; }
+h2 { font-size: 16px; font-weight: 500; color: #9ad; border-bottom: 1px solid #444; padding-bottom: 4px; }
+.mermaid { background: #242424; border: 1px solid #444; border-radius: 8px; padding: 12px; margin: 16px 0; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>基于 v5.2 协议的设计图集（架构设计 + 框架实现蓝图，Mermaid 离线预览）</h1>
+<h2>架构设计（9 图）</h2>
+<pre class="mermaid">
+flowchart TB
+    subgraph L7[&quot;L7 产品交互层 Product / UX&quot;]
+        U1[&quot;操作回执&quot;]
+        U2[&quot;警告审查 / 审批 UI&quot;]
+        U3[&quot;审计浏览 / 五项观察&quot;]
+    end
+
+    subgraph L6[&quot;L6 接入集成层 Integration&quot;]
+        D1[&quot;CLI&quot;]
+        D2[&quot;MCP server（后续）&quot;]
+        D3[&quot;Git / PreToolUse hooks&quot;]
+        D4[&quot;外部 agent runtime 适配器&quot;]
+    end
+
+    subgraph L5[&quot;L5 Harness 执行层 Runtime（编排者）&quot;]
+        R1[&quot;AgentLoop 回合驱动&quot;]
+        R2[&quot;ToolDispatcher 工具派发&quot;]
+        R3[&quot;SessionRuntime 会话 / fork / resume&quot;]
+        R4[&quot;SubagentRuntime 中介 / 子 AI / 调查&quot;]
+        R5[&quot;CheckpointManager 优雅降级与收尾&quot;]
+        R6[&quot;ModelPort 模型 / human&quot;]
+    end
+
+    subgraph L4[&quot;L4 治理层 Governance&quot;]
+        G1[&quot;PEP 双入口 + PDP 端口&quot;]
+        G2[&quot;RuleEngine 高风险规则&quot;]
+        G3[&quot;WarningEngine 警告生命周期&quot;]
+        G4[&quot;BlockingCoordinator 全停信号&quot;]
+        G5[&quot;GovernanceSlider 档位切换&quot;]
+        G6[&quot;ApprovalStore TTL（后续）&quot;]
+    end
+
+    subgraph L3[&quot;L3 上下文工程层 Context Engineering&quot;]
+        C1[&quot;AssembleService 预算装配&quot;]
+        C2[&quot;Compactor 分层压缩（申请/批准）&quot;]
+        C3[&quot;ViewBuilder 引用列表视图&quot;]
+        C4[&quot;ReferenceLedger 引用身份史&quot;]
+    end
+
+    subgraph L2[&quot;L2 版本与回溯层 Versioning / Replay&quot;]
+        V1[&quot;CommitService 语义边界 / 锚点 / 兜底&quot;]
+        V2[&quot;ReplayService 全序 / 去重 / upcast / 链校验&quot;]
+        V3[&quot;BranchPolicy approve 规则&quot;]
+        V4[&quot;TimeTravel checkout + 重放&quot;]
+    end
+
+    subgraph L1[&quot;L1 持久化基座层 Substrate&quot;]
+        S1[&quot;EventStore 分片 JSONL&quot;]
+        S2[&quot;ContentStore 文本 / 二进制 CAS&quot;]
+        S3[&quot;SnapshotStore&quot;]
+        S4[&quot;Materializer SQLite 投影&quot;]
+        S5[&quot;GitPort&quot;]
+        S6[&quot;Clock HLC&quot;]
+    end
+
+    subgraph L0[&quot;L0 协议核心 Protocol Core（纯类型，无 IO）&quot;]
+        P1[&quot;Event / ViewObject / ContentRef&quot;]
+        P2[&quot;OrderKey + HLC 规则&quot;]
+        P3[&quot;JCS 规范化 + 哈希&quot;]
+        P4[&quot;注册表 / Upcaster&quot;]
+        P5[&quot;Decision + 审计白名单&quot;]
+    end
+
+    subgraph XSEC[&quot;横切：安全边界（可信域基础设施，非 L4 子组件）&quot;]
+        X1[&quot;EgressProxy&lt;br/&gt;allowlist + 凭据注入&quot;]
+        X2[&quot;CredentialStore&lt;br/&gt;凭据库&quot;]
+        X3[&quot;SandboxPort&lt;br/&gt;OS 进程隔离&quot;]
+    end
+
+    L7 --&gt; L6
+    L6 --&gt; L5
+    L5 --&gt; L4
+    L5 --&gt; L3
+    L5 --&gt; L2
+    L4 --&gt;|只读引用，不触发装配| L3
+    L4 --&gt; L2
+    L3 --&gt; L2
+    L2 --&gt; L1
+    L2 --&gt; L0
+    L1 --&gt; L0
+    L3 --&gt; L0
+    L4 --&gt; L0
+    XSEC -.-&gt; L4
+    XSEC -.-&gt; L5
+    XSEC -.-&gt; L1
+</pre>
+<pre class="mermaid">
+sequenceDiagram
+    participant LOG as 事件日志（唯一真相源）
+    participant RP as L2 ReplayService
+    participant AS as L3 AssembleService
+    participant VB as L3 ViewBuilder
+    participant MD as L5 ModelPort
+    participant TD as L5 ToolDispatcher
+    participant WR as L2 EventWriteService
+
+    RP-&gt;&gt;LOG: 按全序键读到当前点
+    RP-&gt;&gt;AS: 投影上下文（路线图 / commit / 原始片段三档）
+    AS-&gt;&gt;VB: 生成 ViewObject（引用列表 + 元数据）
+    VB-&gt;&gt;WR: 先落 message 对象与视图对象
+    AS-&gt;&gt;MD: 请求 + input_hash
+    Note over LOG,MD: 模型可见的输入必须来自日志或已落为新事件
+    MD--&gt;&gt;WR: 输出 → 生成型事件 + output_hash
+    loop 每个工具调用
+        MD-&gt;&gt;TD: tool call（经 L4 PEP）
+        TD-&gt;&gt;WR: 落工具事件
+        WR--&gt;&gt;RP: 下一轮从日志重投影，无隐藏可变状态
+    end
+</pre>
+<pre class="mermaid">
+sequenceDiagram
+    participant A as 调用方 / L5 循环
+    participant P as L4 PEP + PDP
+    participant W as L2 EventWriteService
+    participant C as L1 ContentStore
+    participant V as L1 ViewStore
+    participant E as L1 EventStore
+    participant K as L1 Clock
+
+    A-&gt;&gt;P: action(actor, resource, context, parent_hlc)
+    P-&gt;&gt;P: 判定 allow / deny / approval_required
+    alt deny / approval_required / commit_rejected
+        P-&gt;&gt;E: append_event_audit(审计事件，跳过 PEP)
+        P--&gt;&gt;A: 拒绝 / 待批 + reason_code + decision_source
+    else allow
+        P--&gt;&gt;A: 放行
+        A-&gt;&gt;W: 上下文变更
+        W-&gt;&gt;W: Redactor 扫描（只记规则 ID + 位置）
+        W-&gt;&gt;C: 写 message 对象（幂等）
+        C--&gt;&gt;W: content hash
+        alt 模型调用
+            W-&gt;&gt;V: 写视图对象（引用列表 + 元数据）
+            V--&gt;&gt;W: input_hash
+        end
+        W-&gt;&gt;K: observe(parent_hlc) → 本地 HLC
+        K--&gt;&gt;W: hlc
+        W-&gt;&gt;E: append_event_checked（全序键 + prev_hash + causal_parent_hlc）
+        E-&gt;&gt;E: 写前截断 torn tail
+        E--&gt;&gt;W: uuid_v7 + seq
+        alt 语义边界触发
+            W-&gt;&gt;W: 写快照（generated_through_orderkey = 刚落的事件）
+        end
+        W--&gt;&gt;A: 操作回执
+    end
+</pre>
+<pre class="mermaid">
+flowchart TD
+    IN[&quot;操作请求 actor / action / resource&quot;] --&gt; PDP{&quot;PDP 判定&lt;br/&gt;rule / mode / hook / sandbox / human&quot;}
+    PDP --&gt;|allow| CK[&quot;append_event_checked&quot;]
+    PDP --&gt;|deny| AUDP[&quot;append_event_audit(pep_denied)&quot;]
+    PDP --&gt;|approval_required| APPR[&quot;立即落审计事件 approval_required&lt;br/&gt;谁请求了什么 + 挂起时间&quot;]
+    APPR --&gt; WAIT[&quot;暂停待用户批准&quot;]
+    WAIT --&gt;|批准| AG[&quot;落 approval_granted（审计路径）&quot;] --&gt;|执行原操作| CK
+    WAIT --&gt;|拒绝| AUDP
+    CK --&gt; WL{&quot;event_type 在审计白名单?&quot;}
+    WL --&gt;|是| EX1[&quot;抛异常：审计事件不得走 checked&quot;]
+    WL --&gt;|否| OK[&quot;写入分片 + 操作回执&quot;]
+    AUDP --&gt; WL2{&quot;event_type 在 AUDIT_EVENT_TYPES?&quot;}
+    WL2 --&gt;|否| EX2[&quot;抛异常：白名单外事件不得跳过 PEP&quot;]
+    WL2 --&gt;|是| OK2[&quot;写入审计事件（不递归检查）&quot;]
+</pre>
+<pre class="mermaid">
+flowchart LR
+    S[&quot;分片 JSONL&quot;] --&gt; R[&quot;读时容忍 torn tail&lt;br/&gt;未闭合尾行丢弃&quot;]
+    R --&gt; D[&quot;基于原始行 JCS hash 去重&lt;br/&gt;同uuid同内容 → duplicate_detected&lt;br/&gt;同uuid不同内容 → id_conflict&quot;]
+    D --&gt; O[&quot;按 OrderKey 全序排序（原始行）&quot;]
+    O --&gt; H[&quot;可选：JCS 链校验&lt;br/&gt;基于原始行，不用 upcast 结果&quot;]
+    H --&gt; U[&quot;Weak-schema upcasting + refuse-newer&lt;br/&gt;仅用于展示 / 查询&quot;]
+    U --&gt; Q[&quot;L2 QueryService 只读查询&quot;]
+    U --&gt; M[&quot;L3 AssembleService 按预算装配&quot;]
+    H --&gt; MM[&quot;L1 Materializer 增量物化（后续）&quot;]
+    M --&gt; V[&quot;ViewObject + 解引用 → 上下文&quot;]
+</pre>
+<pre class="mermaid">
+flowchart LR
+    MAIN[&quot;main&lt;br/&gt;用户主权，核心文档&quot;]
+    IM[&quot;intermediary/main&lt;br/&gt;中介上下文&quot;]
+    IS[&quot;intermediary/scratch&lt;br/&gt;内部推理&quot;]
+    WA[&quot;workers/worker-A&lt;br/&gt;子 AI 工作&quot;]
+    AU[&quot;workers/auditor&lt;br/&gt;调查取证&quot;]
+    IM --&gt; IS
+    IM --&gt; WA
+    IM --&gt; AU
+    WA --&gt;|PR + 用户 approve| IM
+    IM --&gt;|永远需要 approve| MAIN
+</pre>
+<pre class="mermaid">
+flowchart LR
+    subgraph TRUSTED[&quot;可信域 TCB&quot;]
+        H[&quot;Harness 主进程&lt;br/&gt;PEP + 全部 Git 写&quot;]
+        PX[&quot;EgressProxy&lt;br/&gt;allowlist + 凭据注入&quot;]
+        CS[&quot;CredentialStore&lt;br/&gt;OS 凭据库&quot;]
+    end
+
+    subgraph UNTRUSTED[&quot;不可信域（沙箱 / 受限身份）&quot;]
+        MD[&quot;模型调用&quot;]
+        TL[&quot;工具调用&quot;]
+        W1[&quot;worker-A 进程&quot;]
+        W2[&quot;auditor 进程&quot;]
+    end
+
+    subgraph PROTECTED[&quot;受保护资源&quot;]
+        REPO[&quot;main / .git / 核心文档&lt;br/&gt;ACL：仅 Harness 可写&quot;]
+        OBJ[&quot;objects / views / cas&quot;]
+        NET[&quot;外部 API&quot;]
+    end
+
+    MD --&gt; PX
+    TL --&gt; PX
+    PX --&gt; CS
+    PX --&gt; NET
+    W1 --&gt;|只读 worktree| REPO
+    W2 --&gt;|只读 worktree| REPO
+    H --&gt;|唯一写权限| REPO
+    H --&gt; OBJ
+    PX -.-&gt;|判定请求| H
+</pre>
+<pre class="mermaid">
+erDiagram
+    EVENT {
+        string uuid_v7 PK
+        string writer_id
+        int seq
+        int hlc_physical
+        int hlc_logical
+        string causal_parent_hlc &quot;nullable; genesis null&quot;
+        string approval_ref &quot;nullable; 批准后崩溃检测&quot;
+        string event_type
+        int schema_version
+        string prev_hash
+        string intent
+        string decision
+        string reason_code
+        string decision_source
+        string input_hash
+        string output_hash
+        string output_kind &quot;v5.4 封闭枚举&quot;
+        string call_id &quot;v5.4 工具事件必有&quot;
+        string thinking_ref &quot;v5.4 可空&quot;
+    }
+    VIEW_OBJECT {
+        string input_hash PK
+        string refs
+        string tools_hash
+        string model_params
+        string prompt_hash
+        string assemble_policy_version &quot;v5.1.4: 装配策略 hash&quot;
+    }
+    CONTENT_OBJECT {
+        string hash PK
+        string kind
+        string media_type
+    }
+    SNAPSHOT {
+        string unit_id PK
+        string batch_id
+        string state_json
+        string generated_through_orderkey &quot;v5.1.4: 截止事件&quot;
+    }
+    ANCHOR {
+        string seq
+        string uuid_v7
+        string note
+    }
+    EVENT }o--|| VIEW_OBJECT : &quot;input_hash&quot;
+    EVENT }o--o| CONTENT_OBJECT : &quot;output_hash&quot;
+    VIEW_OBJECT ||--o{ CONTENT_OBJECT : &quot;refs&quot;
+    SNAPSHOT ||--o{ EVENT : &quot;unit_id / batch_id&quot;
+    EVENT ||--o{ ANCHOR : &quot;seq + uuid_v7&quot;
+</pre>
+<pre class="mermaid">
+flowchart TB
+    CORE[&quot;L0 协议核心&lt;br/&gt;类型 + 不变量 + 注册表&quot;] --&gt; E1[&quot;新事件类型&lt;br/&gt;声明 + upcaster&quot;]
+    CORE --&gt; E2[&quot;新判定来源&lt;br/&gt;decision_source 注册&quot;]
+    CORE --&gt; E3[&quot;新存储后端&lt;br/&gt;L1 端口实现&quot;]
+    CORE --&gt; E4[&quot;新策略引擎&lt;br/&gt;L4 PDP 替换&quot;]
+    CORE --&gt; E5[&quot;新装配 / 压缩策略&lt;br/&gt;L3 注册表&quot;]
+    CORE --&gt; E6[&quot;新模型&lt;br/&gt;L5 ModelPort&quot;]
+    CORE --&gt; E7[&quot;新治理机制&lt;br/&gt;L4 警告 / 阻断扩展&quot;]
+    CORE --&gt; E8[&quot;新接入方式&lt;br/&gt;L6 外部 runtime 适配&quot;]
+    CORE --&gt; E9[&quot;新提交触发器&lt;br/&gt;unit_type 校验函数&quot;]
+</pre>
+<h2>框架实现蓝图（7 图）</h2>
+<pre class="mermaid">
+graph TD
+    BOOT[&quot;bootstrap.py + main.py&quot;]
+    L0[&quot;protocol L0&quot;]
+    L1[&quot;substrate L1&quot;]
+    L2[&quot;versioning L2&quot;]
+    L3[&quot;context L3&quot;]
+    L4[&quot;governance L4&quot;]
+    L5[&quot;runtime L5&quot;]
+    L6[&quot;integration L6&quot;]
+    L7[&quot;product L7&quot;]
+    SEC[&quot;security 横切&quot;]
+    BOOT --&gt; L0
+    BOOT --&gt; L1
+    BOOT --&gt; L2
+    BOOT --&gt; L3
+    BOOT --&gt; L4
+    BOOT --&gt; L5
+    BOOT --&gt; L6
+    BOOT --&gt; L7
+    BOOT --&gt; SEC
+    L1 --&gt; L0
+    L2 --&gt; L0
+    L2 --&gt; L1
+    L3 --&gt; L0
+    L3 --&gt; L1
+    L3 --&gt; L2
+    L4 --&gt; L0
+    L4 --&gt; L1
+    L4 --&gt; L2
+    L5 --&gt; L0
+    L5 --&gt; L2
+    L5 --&gt; L3
+    L5 --&gt; L4
+    L5 --&gt; SEC
+    L6 --&gt; L5
+    L7 --&gt; L0
+    L7 --&gt; L2
+    L7 --&gt; L5
+    L7 --&gt; L6
+    SEC --&gt; L0
+</pre>
+<pre class="mermaid">
+flowchart LR
+    subgraph SRC[&quot;输入源&quot;]
+        USER[&quot;用户 CLI&quot;]
+        MED[&quot;中介 AI&quot;]
+        WRK[&quot;worker 子 AI&quot;]
+    end
+    subgraph ENTRY[&quot;唯一入口&quot;]
+        EWS[&quot;EventWriteService.append&quot;]
+        PEP[&quot;PEP 双入口&quot;]
+        PDP[&quot;PDP rule 或 classifier&quot;]
+    end
+    subgraph STORE[&quot;持久化&quot;]
+        OBJ[&quot;objects 与 cas&quot;]
+        VIEW[&quot;views&quot;]
+        JSONL[&quot;events 分片 JSONL&quot;]
+        SNAP[&quot;snapshots&quot;]
+        SQLITE[&quot;facts.db 推迟&quot;]
+    end
+    subgraph READS[&quot;只读消费者&quot;]
+        RP[&quot;ReplayService&quot;]
+        ASM[&quot;AssembleService&quot;]
+        WARN[&quot;WarningEngine&quot;]
+        CLI[&quot;CLI 回执与审计&quot;]
+    end
+    subgraph OUT[&quot;输出处&quot;]
+        MODEL[&quot;API 模型经 EgressProxy&quot;]
+        GIT[&quot;Git 提交与锚点&quot;]
+        DOC[&quot;handoff 与 pitfalls 投影&quot;]
+    end
+    USER --&gt; EWS
+    MED --&gt; EWS
+    WRK --&gt; EWS
+    EWS --&gt; PEP
+    PEP --&gt; PDP
+    PEP --&gt; JSONL
+    EWS --&gt; OBJ
+    EWS --&gt; VIEW
+    JSONL --&gt; RP
+    RP --&gt; SQLITE
+    RP --&gt; ASM
+    ASM --&gt; VIEW
+    ASM --&gt; MODEL
+    MODEL --&gt; EWS
+    RP --&gt; WARN
+    WARN --&gt; EWS
+    RP --&gt; CLI
+    EWS --&gt; GIT
+    GIT --&gt; SNAP
+    DOC --&gt; EWS
+</pre>
+<pre class="mermaid">
+sequenceDiagram
+    participant CLI as L6 cli
+    participant AL as L5 AgentLoop
+    participant RP as L2 ReplayService
+    participant AS as L3 AssembleService
+    participant VB as L3 ViewBuilder
+    participant EWS as L2 EventWriteService
+    participant PEP as L4 PEP
+    participant PDP as L4 PDP
+    participant ES as L1 EventStore
+    participant CS as L1 ContentStore
+    participant VS as L1 ViewStore
+    participant CK as L1 Clock
+    participant MP as L5 ApiModelAdapter
+    participant PX as EgressProxy
+    participant TD as L5 ToolDispatcher
+    CLI-&gt;&gt;AL: run session
+    AL-&gt;&gt;RP: replay_to_now
+    RP-&gt;&gt;ES: read_shards
+    AL-&gt;&gt;AS: assemble budget
+    AS-&gt;&gt;RP: candidate events
+    AS-&gt;&gt;VB: build ViewObject refs
+    VB-&gt;&gt;EWS: persist_view_first
+    EWS-&gt;&gt;CS: put content objects
+    EWS-&gt;&gt;VS: put view object
+    EWS-&gt;&gt;CK: advance
+    EWS-&gt;&gt;ES: append assemble_select
+    EWS--&gt;&gt;AS: input_hash
+    AL-&gt;&gt;MP: invoke input_hash
+    MP-&gt;&gt;PX: chat completion
+    PX--&gt;&gt;MP: output
+    MP-&gt;&gt;EWS: GeneratedEvent output_hash
+    EWS-&gt;&gt;PEP: append_event_checked
+    PEP-&gt;&gt;PDP: decide
+    PDP--&gt;&gt;PEP: allow
+    PEP-&gt;&gt;ES: append line
+    loop tool calls
+        MP-&gt;&gt;TD: tool call
+        TD-&gt;&gt;PEP: check
+        PEP-&gt;&gt;PDP: decide
+        TD-&gt;&gt;EWS: tool result event
+    end
+    AL--&gt;&gt;CLI: Receipt
+</pre>
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; Idle
+    Idle --&gt; Pending: PDP 判 approval_required 当刻落审计事件
+    Pending --&gt; Executing: 用户批准落 approval_granted 后执行原操作
+    Pending --&gt; Denied: 用户拒绝落 pep_denied
+    Executing --&gt; Idle: 原操作事件带 approval_ref 成功落盘
+    Executing --&gt; CrashGap: 崩溃于 granted 与原操作之间
+    CrashGap --&gt; Idle: 重放检出缺口交人工裁决或重放
+    Idle --&gt; Blocked: 阻断级共识 claims 且 suspect
+    Blocked --&gt; Suspended: 全停信号加优雅收尾 checkpoint
+    Suspended --&gt; Idle: 用户处理后恢复
+</pre>
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; Normal
+    Normal --&gt; Unverified: 中介怀疑但调查无果或零观测
+    Normal --&gt; Dissent: 子 AI 明确声称而中介不认
+    Unverified --&gt; Normal: 自动清除
+    Unverified --&gt; Blocked: 调查证实
+    Dissent --&gt; Normal: 自动清除
+    Dissent --&gt; Blocked: 非零观测达 N 升级
+    Dissent --&gt; Pitfall: 沉淀踩坑记录
+    Dissent --&gt; Normal: 用户覆盖
+</pre>
+<pre class="mermaid">
+flowchart TB
+    subgraph TRUST[&quot;可信域&quot;]
+        MAIN[&quot;主进程 Harness 单实例&quot;]
+        subgraph INNER[&quot;主进程内实例群&quot;]
+            EWS2[&quot;EventWriteService&quot;]
+            PEP2[&quot;PEP + PDP&quot;]
+            LOOP[&quot;AgentLoop + ToolDispatcher&quot;]
+            L1S[&quot;L1 存储四件套&quot;]
+            L3S[&quot;L3 装配与压缩&quot;]
+        end
+        PX[&quot;EgressProxy 子进程&quot;]
+        CRE[&quot;CredentialStore&quot;]
+        MAIN --- INNER
+        EWS2 --&gt; PEP2
+        LOOP --&gt; EWS2
+        L1S --- L3S
+        MAIN --&gt; PX
+        PX --&gt; CRE
+    end
+    subgraph UNTRUST[&quot;不可信域&quot;]
+        W1[&quot;worker-A 进程 仅 EgressProxyClient&quot;]
+        W2[&quot;auditor 进程 仅 EgressProxyClient&quot;]
+    end
+    subgraph RES[&quot;资源&quot;]
+        CTX[&quot;.context 内容仓 独立 git&quot;]
+        WT[&quot;只读 worktree&quot;]
+        NET[&quot;外部 API&quot;]
+    end
+    W1 --&gt;|&quot;harness worker-request CLI stdin JSON&quot;| MAIN
+    W2 --&gt;|&quot;harness worker-request CLI stdin JSON&quot;| MAIN
+    W1 --&gt; WT
+    W2 --&gt; WT
+    PX --&gt; NET
+    MAIN --&gt;|&quot;唯一写者&quot;| CTX
+</pre>
+<pre class="mermaid">
+flowchart LR
+    subgraph LG[&quot;LangGraph 提供（轮子）&quot;]
+        LOOP2[&quot;StateGraph 循环 / create_react_agent&quot;]
+        INT[&quot;interrupt + Command resume&quot;]
+        CKPT[&quot;checkpointer 持久化&quot;]
+        HO[&quot;Command goto 多 agent 交接&quot;]
+    end
+    subgraph OWN[&quot;本项目自有（协议与治理）&quot;]
+        EWS3[&quot;EventWriteService 唯一入口&quot;]
+        PEP3[&quot;PEP 双入口 节点内先行&quot;]
+        LOG3[&quot;JSONL 事件日志 真相源&quot;]
+        REPLAY[&quot;L2 确定性重放 审计级&quot;]
+        AUDIT3[&quot;approval 三段审计事件&quot;]
+    end
+    INT -.承接控制流外壳.-&gt; AUDIT3
+    CKPT -.降级为续跑缓存 可丢弃.-&gt; LOG3
+    HO -.交接仍落事件.-&gt; EWS3
+    LOOP2 -.节点第一步过 PEP.-&gt; PEP3
+    LOG3 -.恢复以日志为准.-&gt; REPLAY
+</pre>
+</body>
+</html>
