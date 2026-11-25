@@ -1,0 +1,22 @@
+{
+  "clean.jsonl": {
+    "events": 4,
+    "next_seq": 4,
+    "discarded_bytes": 0
+  },
+  "torn_tail.jsonl": {
+    "events": 4,
+    "next_seq": 4,
+    "discarded_bytes": 55
+  },
+  "torn_high_seq.jsonl": {
+    "events": 2,
+    "next_seq": 2,
+    "discarded_bytes": 111
+  },
+  "torn_only.jsonl": {
+    "events": 0,
+    "next_seq": 0,
+    "discarded_bytes": 60
+  }
+}
