@@ -23,6 +23,9 @@ from pathlib import Path
 
 import uuid_utils
 
+from harness.context.assemble_service import AssembleService
+from harness.context.token_estimator import TokenEstimator
+from harness.context.view_builder import ViewBuilder
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
 from harness.protocol.canonical import JSONValue
@@ -89,6 +92,9 @@ class App:
     ews: EventWriteService
     replay: ReplayService
     query: QueryService
+    token_estimator: TokenEstimator
+    view_builder: ViewBuilder
+    assemble: AssembleService
     writer_id: str
 
 
@@ -149,6 +155,11 @@ def bootstrap(
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
     query = QueryService(replay)  # 蓝图 §7.1 第 4 步：只读门面随重放同批
+    token_estimator = TokenEstimator()  # 蓝图 §7.1 第 6 步：L3 装配三件套
+    view_builder = ViewBuilder(ews)
+    assemble_service = AssembleService(
+        query, content_store, view_builder, token_estimator, ews
+    )
     return App(
         root=root,
         clock=clock,
@@ -162,6 +173,9 @@ def bootstrap(
         ews=ews,
         replay=replay,
         query=query,
+        token_estimator=token_estimator,
+        view_builder=view_builder,
+        assemble=assemble_service,
         writer_id=writer_id,
     )
 
