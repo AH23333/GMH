@@ -1,0 +1,233 @@
+"""EventWriteService：唯一事件入口（L2，蓝图 §1"唯一不可绕过函数"的实例级表述）。
+
+- append 按事件类型路由（架构 7.2 双入口）：
+  审计类型（AUDIT_EVENT_TYPES）→ append_event_audit（白名单硬校验，跳过 PEP，
+  不递归检查）；其余 → append_event_checked（先过 PEP；审计类型混入即抛，
+  架构 7.2 WL）。除本服务外任何模块不得 import EventStore 写方法——
+  不可绕过的不是函数名，而是注入路径（bootstrap 只把带写权的本服务交给上层）；
+- 拒绝语义：deny / approval_required → PolicyRejected（携带 Decision，审计
+  事件已由 PEP 经 audit 路径落盘，架构 v5.2 H3 零审计漏洞）；
+  approval_required 的批准→原操作流（approval_ref 回填，架构 7.2 崩溃中间态）
+  属后续审批切片，本切片只保证"判出待批当刻已留痕"；
+- 填充（EventDraft 未落盘形态补齐，蓝图 §9）：hlc（有 causal_parent_hlc 走
+  Clock.observe，否则 advance）/ seq（EventStore.next_seq，P6：截断后最后
+  完整行 +1）/ prev_hash（本分片链：末事件 JCS hash；空分片 GENESIS_PREV_HASH，
+  P4；O(n) 读正确性优先，规模触发 SQLite 物化后走水位缓存）；
+- 脱敏（架构 7.1 W→W）：intent / decision / payload 递归文本字段写前过
+  Redactor（结构保持替换）；白名单按来源路径评估（P11）——source_path =
+  写入分片路径；audit 载荷同过脱敏（审计文本同样不得带密钥落盘）；
+- 行序列化：json.dumps(to_json_dict(), ensure_ascii=False)（蓝图 §5 行格式
+  钉死：存原文，JCS 只做哈希输入）；
+- persist_view（A3 不变量：对象先于视图）：逐 ref 在 ContentStore 校验存在
+  与 hash，再落 ViewObject，返回 input_hash；装配输出（ViewBuilder）在调
+  模型前必须先落盘（架构 7.1）；
+- L2 不 import L4（蓝图 §2 图）：PEP 以注入协议 PolicyEnforcement 表达
+  （与 L4→L3 降级"逻辑引用，非 import"同模式），真实 PEP 由 bootstrap 装配；
+- Receipt（P12）：unit_open / cumulative_counts / next_commit_hint 阶段 0
+  填确定性占位（unit 生命周期与 commit 提示在对应切片接线后取真值）。
+"""
+
+import json
+from typing import Protocol
+
+import uuid_utils
+
+from harness.protocol.canonical import (
+    GENESIS_PREV_HASH,
+    JSONValue,
+    jcs_sha256_hex,
+)
+from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
+from harness.protocol.event import Event, EventDraft, GeneratedEvent
+from harness.protocol.hlc import HLC
+from harness.protocol.receipt import Receipt
+from harness.protocol.registry import EVENT_TYPES
+from harness.protocol.view import ViewObject
+from harness.session import SessionContext
+from harness.substrate.clock import Clock
+from harness.substrate.content_store import ContentStore
+from harness.substrate.event_store import EventStore
+from harness.substrate.redactor import Redactor
+from harness.substrate.view_store import ViewStore
+from harness.substrate.writer_registry import shard_relpath
+
+
+class PolicyRejected(Exception):
+    """PEP 拒绝 / 待批（原事件未落盘，蓝图 §9 append 契约的拒绝臂）。
+
+    decision.result == "deny"：策略拒绝；"approval_required"：待批挂起
+    （approval_required 审计事件已落盘，架构 7.2）；两种情况审计痕迹均已
+    由 PEP 留下（架构 v5.2 H3）。
+    """
+
+    def __init__(self, decision: Decision) -> None:
+        super().__init__(f"{decision.result}: {decision.reason_code}")
+        self.decision = decision
+
+
+class PolicyEnforcement(Protocol):
+    """PEP 注入协议（L2 不 import L4；结构化注入，蓝图 §2 图语义）。"""
+
+    def check(self, event: EventDraft, session: SessionContext) -> Decision: ...
+
+
+class EventWriteService:
+    """唯一事件入口（主进程单例，蓝图 §4；构造注入全依赖）。"""
+
+    def __init__(
+        self,
+        pep: PolicyEnforcement,
+        event_store: EventStore,
+        content_store: ContentStore,
+        view_store: ViewStore,
+        clock: Clock,
+        redactor: Redactor,
+    ) -> None:
+        self._pep = pep
+        self._event_store = event_store
+        self._content_store = content_store
+        self._view_store = view_store
+        self._clock = clock
+        self._redactor = redactor
+
+    # --- 蓝图 §9 唯一入口 ---
+
+    def append(self, event: EventDraft, session: SessionContext) -> Receipt:
+        """按事件类型路由（架构 7.2）：审计类型走 audit，其余走 checked。"""
+        if event.event_type in AUDIT_EVENT_TYPES:
+            return self.append_event_audit(event.event_type, event.payload or {}, session)
+        return self.append_event_checked(event, session)
+
+    def persist_view(self, vo: ViewObject, session: SessionContext) -> str:
+        """A3：引用对象先在 ContentStore 落盘（逐 ref 校验），再落 ViewObject。"""
+        for ref in vo.refs:
+            self._content_store.get(ref)  # 缺对象 / hash 不符即抛
+        return self._view_store.put(vo)
+
+    # --- 双路径（架构 7.2）---
+
+    def append_event_checked(
+        self, event: EventDraft, session: SessionContext
+    ) -> Receipt:
+        """checked 路径：先过 PEP；审计类型混入即抛（架构 7.2 WL）。"""
+        if event.event_type in AUDIT_EVENT_TYPES:
+            msg = f"审计事件 {event.event_type!r} 不得走 checked（架构 7.2 WL）"
+            raise ValueError(msg)
+        decision = self._pep.check(event, session)
+        if decision.result != "allow":
+            raise PolicyRejected(decision)
+        return self._append(event, session, decision)
+
+    def append_event_audit(
+        self,
+        event_type: str,
+        payload: dict[str, JSONValue],
+        session: SessionContext,
+    ) -> Receipt:
+        """audit 路径：白名单硬校验，跳过 PEP（架构 7.2 WL2；不递归检查）。"""
+        if event_type not in AUDIT_EVENT_TYPES:
+            msg = f"白名单外事件 {event_type!r} 不得跳过 PEP（架构 7.2 WL2）"
+            raise ValueError(msg)
+        draft = EventDraft(
+            event_type=event_type,
+            writer_id=session.writer_id,
+            uuid_v7=str(uuid_utils.uuid7()),
+            intent=event_type,
+            decision="record",
+            payload=payload,
+        )
+        return self._append(draft, session, None)
+
+    # --- 内部 ---
+
+    def _append(
+        self,
+        draft: EventDraft,
+        session: SessionContext,
+        decision: Decision | None,
+    ) -> Receipt:
+        """填充 + 脱敏 + 落盘 + 回执（checked 与 audit 共用核心）。"""
+        writer_id = draft.writer_id
+        redacted = self._redact_draft(draft, shard_relpath(writer_id))
+        parent = redacted.causal_parent_hlc
+        hlc = self._clock.observe(parent) if parent is not None else self._clock.advance()
+        seq = self._event_store.next_seq(writer_id)
+        prev_hash = self._chain_prev_hash(writer_id)
+        event = self._materialize(redacted, hlc, seq, prev_hash)
+        line = json.dumps(event.to_json_dict(), ensure_ascii=False)
+        uuid_v7, _seq = self._event_store.append_shard(writer_id, line)
+        return Receipt(
+            affected_event_ids=[uuid_v7],
+            decisions=[decision] if decision is not None else [],
+            unit_open=False,
+            cumulative_counts={},
+            next_commit_hint="",
+        )
+
+    def _redact_draft(self, draft: EventDraft, source_path: str) -> EventDraft:
+        """写前脱敏（架构 7.1）：intent/decision/payload 文本字段，结构保持。"""
+        update: dict[str, JSONValue] = {
+            "intent": self._redact_text(draft.intent, source_path),
+            "decision": self._redact_text(draft.decision, source_path),
+            "payload": self._redact_value(draft.payload, source_path),
+        }
+        return draft.model_copy(update=update)
+
+    def _redact_text(self, text: str, source_path: str) -> str:
+        if not text:
+            return text
+        return self._redactor.redact(text, source_path).text
+
+    def _redact_value(
+        self, value: JSONValue | None, source_path: str
+    ) -> JSONValue | None:
+        """递归脱敏 JSON 值内的字符串（只替换命中片段，结构保持）。"""
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return self._redact_text(value, source_path)
+        if isinstance(value, list):
+            return [self._redact_value(item, source_path) for item in value]
+        if isinstance(value, dict):
+            return {key: self._redact_value(item, source_path) for key, item in value.items()}
+        return value
+
+    def _materialize(
+        self, draft: EventDraft, hlc: HLC, seq: int, prev_hash: str
+    ) -> Event:
+        """EventDraft + 填充值 → Event / GeneratedEvent（按注册表 kind 选类）。"""
+        spec = EVENT_TYPES[draft.event_type]
+        common: dict[str, object] = {
+            "event_type": draft.event_type,
+            "hlc": hlc,
+            "seq": seq,
+            "writer_id": draft.writer_id,
+            "uuid_v7": draft.uuid_v7,
+            "intent": draft.intent,
+            "decision": draft.decision,
+            "prev_hash": prev_hash,
+            "causal_parent_hlc": draft.causal_parent_hlc,
+            "approval_ref": draft.approval_ref,
+            "output_kind": draft.output_kind or "record",
+            "call_id": draft.call_id,
+            "payload": draft.payload,
+            "reason_code": draft.reason_code,
+            "decision_source": draft.decision_source,
+        }
+        if spec.kind == "generated":
+            return GeneratedEvent(
+                **common,  # type: ignore[arg-type]
+                input_hash=draft.input_hash,
+                model=draft.model,
+                prompt_version=draft.prompt_version,
+                output_hash=draft.output_hash,
+                thinking_ref=draft.thinking_ref,
+            )
+        return Event(**common, output_hash=draft.output_hash)  # type: ignore[arg-type]
+
+    def _chain_prev_hash(self, writer_id: str) -> str:
+        """本分片链上一 hash：末事件 JCS hash；空分片 genesis（P4）。"""
+        events = list(self._event_store.read_shard(writer_id))
+        if not events:
+            return GENESIS_PREV_HASH
+        return jcs_sha256_hex(events[-1].to_json_dict())
