@@ -16,7 +16,8 @@ DECISION_SOURCES: tuple[str, ...] = (
 DECISION_RESULTS: tuple[str, ...] = ("allow", "deny", "approval_required")
 PASSTHROUGH_RESERVED = "passthrough"
 
-#: reason_code 注册表（蓝图 §6；架构 5.3 writer-mismatch 为 v5.2 H3）
+#: reason_code 注册表（蓝图 §6；架构 5.3 writer-mismatch 为 v5.2 H3；
+#: approval-rejected / invalid-approval-ref 为审批流切片 v5.4.9 登记）
 REASON_CODES: tuple[str, ...] = (
     "core-doc-write",
     "cross-capability-boundary",
@@ -25,6 +26,8 @@ REASON_CODES: tuple[str, ...] = (
     "pdp-timeout-fallback",
     "slider-manual-required",
     "unit-not-closed",
+    "approval-rejected",
+    "invalid-approval-ref",
 )
 
 #: 审计事件白名单：append_event_audit 的硬校验范围（构想 2.1；真源在本文件，v5.1.3 R1）

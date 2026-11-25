@@ -5,9 +5,14 @@
   2. writer 绑定（架构 v5.1.3 H3）：event.writer_id != session.writer_id →
      deny（reason_code="writer-mismatch"），经审计路径落 pep_denied——
      拒绝由 PEP 自身留痕，不存在"返回错误但零审计痕迹"（架构 v5.2 H3）；
-  3. PDP 判定：actor=session.writer_id / action="write_event" /
-     resource=event_type；deny → pep_denied；approval_required → 当刻立即落
-     approval_required（架构 7.2：不落则等待期崩溃让待批凭空消失）；
+  3. approval_ref 前置校验（架构 8.3 审批流）：事件带 approval_ref 时
+     不走 PDP，改经 grant_lookup 验证 granted_id 是否为有效且未消费的
+     approval_granted；有效 → allow（decision_source="human"，批准即
+     人工判定）；无效（伪造 / 已消费 / lookup 未装配）→ deny
+     （reason_code="invalid-approval-ref"，fail-closed：宁可拒绝不放过）；
+  4. PDP 判定：actor=session.writer_id / action="write_event" /
+      resource=event_type；deny → pep_denied；approval_required → 当刻立即落
+      approval_required（架构 7.2：不落则等待期崩溃让待批凭空消失）；
 - audit（审计出口）：仅 AUDIT_EVENT_TYPES（架构 7.2 WL2，白名单外抛）；
 - 审计出口（AuditSink）由 EventWriteService 实现并后期绑定
   （bind_audit_sink），解 PEP↔EWS 构造环；出口未绑定即拒绝落审计事件
@@ -37,12 +42,28 @@ class AuditSink(Protocol):
     ) -> object: ...
 
 
+class GrantLookup(Protocol):
+    """批准有效性查询：granted_id 是否为有效且未消费的 approval_granted。
+
+    一次性消费语义：原操作已带该 ref 落盘 → 复用同 ref 的后续提交判无效
+    （防批准引用重放）。实现由 bootstrap 注入（扫事件流）。
+    """
+
+    def __call__(self, granted_id: str) -> bool: ...
+
+
 class PEP:
     """策略执行点：判定 + 审计留痕（主进程单例，蓝图 §4）。"""
 
-    def __init__(self, pdp: PDP, writer_registry: WriterRegistry) -> None:
+    def __init__(
+        self,
+        pdp: PDP,
+        writer_registry: WriterRegistry,
+        grant_lookup: GrantLookup | None = None,
+    ) -> None:
         self._pdp = pdp
         self._writer_registry = writer_registry
+        self._grant_lookup = grant_lookup
         self._audit_sink: AuditSink | None = None
 
     def bind_audit_sink(self, sink: AuditSink) -> None:
@@ -63,6 +84,11 @@ class PEP:
                 ),
             )
             self._emit_denial(event, session, decision)
+            return decision
+        if event.approval_ref is not None:
+            decision = self._check_approval_ref(event, session)
+            if decision.result != "allow":
+                self._emit_denial(event, session, decision)
             return decision
         decision = self._pdp.decide(
             actor=session.writer_id,
@@ -105,6 +131,37 @@ class PEP:
             )
             raise RuntimeError(msg)
         sink.append_event_audit(event_type, payload, session)
+
+    def _check_approval_ref(
+        self, event: EventDraft, session: SessionContext
+    ) -> Decision:
+        """approval_ref 前置校验（架构 8.3）：有效批准放行，其余 fail-closed。"""
+        ref = event.approval_ref
+        if ref is None:  # pragma: no cover - 调用方保证非空
+            decision = Decision(
+                result="deny", reason_code="invalid-approval-ref", decision_source="rule"
+            )
+            return decision
+        lookup = self._grant_lookup
+        if lookup is not None and lookup(ref.granted_id):
+            return Decision(
+                result="allow",
+                decision_source="human",
+                notes=(
+                    f"原操作经批准执行（approval_ref={ref.required_id[:8]}…/"
+                    f"{ref.granted_id[:8]}…，架构 8.3）"
+                ),
+            )
+        return Decision(
+            result="deny",
+            reason_code="invalid-approval-ref",
+            decision_source="rule",
+            notes=(
+                "approval_ref 无效或已消费"
+                + ("（grant_lookup 未装配）" if lookup is None else "")
+                + "（架构 8.3 一次性消费，fail-closed）"
+            ),
+        )
 
     def _emit_denial(
         self, event: EventDraft, session: SessionContext, decision: Decision

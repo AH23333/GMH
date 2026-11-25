@@ -17,6 +17,7 @@
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +26,9 @@ import uuid_utils
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
 from harness.protocol.canonical import JSONValue
-from harness.protocol.event import EventDraft
+from harness.protocol.decision import AUDIT_EVENT_TYPES
+from harness.protocol.event import Event, EventDraft
+from harness.protocol.refs import ApprovalRef
 from harness.session import SessionContext
 from harness.substrate.clock import LocalHlc
 from harness.substrate.content_store import FsContentStore
@@ -139,7 +142,7 @@ def bootstrap(
     )
     redactor = RegexRedactor(rules_path)
     pdp = RuleBasedPDP(policy_path)
-    pep = PEP(pdp, registry)
+    pep = PEP(pdp, registry, make_grant_lookup(event_store))
     ews = EventWriteService(pep, event_store, content_store, view_store, clock, redactor)
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
@@ -256,3 +259,138 @@ def _payload_uuid(event: object) -> object:
     if not isinstance(payload, dict):
         return None
     return payload.get("uuid_v7")
+
+
+@dataclass(frozen=True)
+class ApprovalGap:
+    """D3 批准后崩溃缺口：有 approval_granted 但无带该 ref 的原操作事件。"""
+
+    required_id: str
+    granted_id: str
+    actor: str
+
+
+GrantLookupImpl = Callable[[str], bool]
+
+
+def make_grant_lookup(event_store: JsonlEventStore) -> GrantLookupImpl:
+    """构造批准有效性查询（注入 PEP；一次性消费语义见 pep.GrantLookup）。"""
+
+    def lookup(granted_id: str) -> bool:
+        granted = False
+        consumed = False
+        for writer_id in event_store.writer_ids():
+            for event in event_store.read_shard(writer_id):
+                if event.uuid_v7 == granted_id and event.event_type == "approval_granted":
+                    granted = True
+                ref = event.approval_ref
+                if (
+                    ref is not None
+                    and ref.granted_id == granted_id
+                    and event.event_type not in AUDIT_EVENT_TYPES
+                ):
+                    consumed = True
+        return granted and not consumed
+
+    return lookup
+
+
+def find_event(app: App, event_uuid: str) -> Event | None:
+    """按 uuid_v7 在全部分片找事件（审批流校验用；找不到 → None）。"""
+    for writer_id in app.event_store.writer_ids():
+        for event in app.event_store.read_shard(writer_id):
+            if event.uuid_v7 == event_uuid:
+                return event
+    return None
+
+
+def grant_approval(
+    app: App,
+    session: SessionContext,
+    required_uuid: str,
+    *,
+    approved: bool = True,
+) -> ApprovalRef | None:
+    """用户批准/否决待批请求（架构 8.3 状态机 Pending 出口）。
+
+    - approved=True：落 3003 `approval_granted`（audit 路径），返回
+      ApprovalRef(required_id=3002 uuid, granted_id=3003 uuid)——调用方
+      重建原 EventDraft（同 uuid，3002 载荷已记 event_uuid_v7）带该 ref
+      走 checked 重提交；
+    - approved=False：落 3001 `pep_denied`（reason_code="approval-rejected"），
+      返回 None；
+    - fail-closed：required_uuid 必须是事件流中真实存在的 3002 事件，
+      否则 ValueError（伪造/漂移的批准请求不落任何事件）。
+    """
+    required = find_event(app, required_uuid)
+    if required is None or required.event_type != "approval_required":
+        msg = f"未找到 approval_required 事件 {required_uuid!r}（fail-closed）"
+        raise ValueError(msg)
+    if approved:
+        original_uuid = _payload_str(required, "event_uuid_v7")
+        receipt = app.ews.append_event_audit(
+            "approval_granted",
+            {
+                "approval_required_uuid": required_uuid,
+                "session_id": session.session_id,
+                "actor": session.writer_id,
+                "event_uuid_v7": original_uuid if original_uuid is not None else "",
+            },
+            session,
+        )
+        return ApprovalRef(
+            required_id=required_uuid,
+            granted_id=receipt.affected_event_ids[0],
+        )
+    app.ews.append_event_audit(
+        "pep_denied",
+        {
+            "approval_required_uuid": required_uuid,
+            "session_id": session.session_id,
+            "actor": session.writer_id,
+            "reason_code": "approval-rejected",
+            "decision_source": "human",
+        },
+        session,
+    )
+    return None
+
+
+def detect_approval_gaps(app: App) -> tuple[ApprovalGap, ...]:
+    """D3 检测（架构 7.2 批准后崩溃中间态）：重放全序事件流找缺口。
+
+    有 approval_granted 但没有任何非审计事件带该 granted_id 的
+    approval_ref → 批准了但原操作未执行（崩溃），交人工裁决。
+    """
+    result = app.replay.replay()
+    granted_events: dict[str, Event] = {}
+    consumed: set[str] = set()
+    for event in result.events:
+        if event.event_type == "approval_granted":
+            granted_events[event.uuid_v7] = event
+    for event in result.events:
+        ref = event.approval_ref
+        if ref is not None and event.event_type not in AUDIT_EVENT_TYPES:
+            consumed.add(ref.granted_id)
+    gaps = []
+    for granted_id, granted_event in granted_events.items():
+        if granted_id in consumed:
+            continue
+        payload = granted_event.payload if isinstance(granted_event.payload, dict) else {}
+        gaps.append(
+            ApprovalGap(
+                required_id=str(payload.get("approval_required_uuid", "")),
+                granted_id=granted_id,
+                actor=str(payload.get("actor", "")),
+            )
+        )
+    return tuple(sorted(gaps, key=lambda gap: gap.granted_id))
+
+
+def _payload_str(event: Event, key: str) -> str | None:
+    """事件 payload 字符串字段安全取值（缺 payload / 非字符串 → None）。"""
+    payload = event.payload
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get(key)
+    return value if isinstance(value, str) else None

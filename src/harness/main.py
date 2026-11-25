@@ -1,4 +1,4 @@
-"""argparse 转发 + 阶段 0 子命令（init / replay / status）。
+"""argparse 转发 + 阶段 0 子命令（init / replay / status / approve）。
 
 零业务逻辑：装配与恢复/落盘语义全在 bootstrap.py，本文件只做参数解包、
 调用与输出渲染（蓝图 §3"main.py 仅 argparse 转发"；L6 cli.py 在 runtime
@@ -10,6 +10,8 @@ import sys
 
 from harness.bootstrap import (
     bootstrap,
+    detect_approval_gaps,
+    grant_approval,
     init_repo,
     new_session,
     record_replay_findings,
@@ -26,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("init", "replay", "status"):
         cmd = sub.add_parser(name)
         cmd.add_argument("path", nargs="?", default=".")
+    approve = sub.add_parser("approve", help="批准/否决待批请求（审批流）")
+    approve.add_argument("required_uuid", help="approval_required 事件的 uuid_v7")
+    approve.add_argument("--reject", action="store_true", help="否决而非批准")
+    approve.add_argument("path", nargs="?", default=".")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -37,7 +43,12 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_replay(args.path)
         if args.command == "status":
             return _cmd_status(args.path)
+        if args.command == "approve":
+            return _cmd_approve(args.path, args.required_uuid, args.reject)
     except FileNotFoundError as err:
+        print(f"harness: {err}", file=sys.stderr)
+        return 2
+    except ValueError as err:
         print(f"harness: {err}", file=sys.stderr)
         return 2
     return 0
@@ -82,4 +93,24 @@ def _cmd_status(path: str) -> int:
         torn_note = f"  [撕裂尾 {torn} 字节]" if torn else ""
         next_seq = app.event_store.next_seq(writer_id)
         print(f"{writer_id}: {len(events)} 事件, next_seq={next_seq}{torn_note}")
+    gaps = detect_approval_gaps(app)
+    if gaps:
+        print(f"批准后崩溃缺口（D3，待人工裁决）: {len(gaps)}")
+        for gap in gaps:
+            print(f"  granted {gap.granted_id} (required {gap.required_id}, actor {gap.actor})")
+    else:
+        print("批准后崩溃缺口（D3）: 0")
+    return 0
+
+
+def _cmd_approve(path: str, required_uuid: str, reject: bool) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    ref = grant_approval(app, session, required_uuid, approved=not reject)
+    if ref is None:
+        print(f"已否决 {required_uuid}（pep_denied/approval-rejected 已落盘）")
+        return 0
+    print(f"已批准 {required_uuid}")
+    print(f"  approval_granted: {ref.granted_id}")
+    print("  重提交原操作时请在事件上带 approval_ref=(required_id, granted_id)")
     return 0

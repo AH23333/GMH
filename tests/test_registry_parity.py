@@ -98,6 +98,8 @@ def test_reason_codes_vocab() -> None:
         "pdp-timeout-fallback",
         "slider-manual-required",
         "unit-not-closed",
+        "approval-rejected",
+        "invalid-approval-ref",
     )
 
 
