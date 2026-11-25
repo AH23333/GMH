@@ -1,0 +1,3 @@
+# JSONL 事件日志：一行一事件，LF 钉死；严禁 merge=union（会粘行破坏哈希链）
+*.jsonl text eol=lf
+* text=auto

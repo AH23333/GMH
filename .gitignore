@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+# dogfood 内容仓整体忽略（P13：与根仓 git init 两次，故障域分离）
+.context/
