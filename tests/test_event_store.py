@@ -290,3 +290,39 @@ class TestTornTailSelfHeal:
         data = shard_file(tmp_path).read_bytes()
         assert data == line0.encode("utf-8") + b"\n" + line1.encode("utf-8") + b"\n"
         assert len(list(store.read_shard("main"))) == 2
+
+
+class TestReadSideExtensions:
+    """读侧扩展：writer_ids（盘上事实枚举）/ torn_tail_bytes（D1 检测点）。"""
+
+    def test_writer_ids_empty_repo(self, tmp_path: Path) -> None:
+        assert JsonlEventStore(tmp_path).writer_ids() == ()
+
+    def test_writer_ids_lists_existing_shards_sorted(self, tmp_path: Path) -> None:
+        store = JsonlEventStore(tmp_path)
+        for writer in ("worker-b", "main", "worker-a"):
+            store.append_shard(writer, Chain(writer_id=writer).line())
+        assert store.writer_ids() == ("main", "worker-a", "worker-b")
+
+    def test_writer_ids_ignores_stray_files(self, tmp_path: Path) -> None:
+        """events/ 下非分片形态的杂散文件不进清单（防误读）。"""
+        store = JsonlEventStore(tmp_path)
+        store.append_shard("main", Chain().line())
+        events_dir = tmp_path / "events"
+        (events_dir / ".tmp.jsonl").write_text("x", encoding="utf-8")
+        (events_dir / "notes.txt").write_text("x", encoding="utf-8")
+        assert store.writer_ids() == ("main",)
+
+    def test_torn_tail_bytes_zero_when_closed(self, tmp_path: Path) -> None:
+        store = JsonlEventStore(tmp_path)
+        store.append_shard("main", Chain().line())
+        assert store.torn_tail_bytes("main") == 0
+
+    def test_torn_tail_bytes_reports_unclosed_tail(self, tmp_path: Path) -> None:
+        """读时不动文件：只报告未闭合尾字节数。"""
+        store = JsonlEventStore(tmp_path)
+        line = Chain().line()
+        shard_file(tmp_path).parent.mkdir(parents=True)
+        shard_file(tmp_path).write_bytes(line.encode("utf-8") + b"\n" + b'{"torn')
+        assert store.torn_tail_bytes("main") == len(b'{"torn')
+        assert shard_file(tmp_path).read_bytes().endswith(b'{"torn')  # 文件未被动

@@ -22,7 +22,11 @@ from typing import Protocol
 from harness.protocol.canonical import loads_strict
 from harness.protocol.event import Event, parse_event
 from harness.protocol.schema import upcast_line
-from harness.substrate.writer_registry import shard_relpath, validate_writer_id
+from harness.substrate.writer_registry import (
+    WRITER_ID_RE,
+    shard_relpath,
+    validate_writer_id,
+)
 
 
 class MalformedLineError(ValueError):
@@ -41,6 +45,27 @@ class WriterMismatchError(ValueError):
     """事件行内 writer_id 与目标分片不符（架构 v5.1.3 H3 存储侧兜底）。"""
 
 
+def parse_stored_line(line: str) -> Event:
+    """单行 → Event：L1 存储读写路径与 L2 重放共用的唯一解析入口（防漂移）。
+
+    strict JSON（重复键拒绝）→ 非对象拒 → weak upcast + refuse-newer → 事件校验。
+    """
+    try:
+        raw = loads_strict(line)
+    except ValueError as err:
+        msg = f"事件行 JSON 非法（含重复键则拒绝）: {err}"
+        raise MalformedLineError(msg) from err
+    if not isinstance(raw, dict):
+        msg = "事件行不是 JSON 对象"
+        raise MalformedLineError(msg)
+    try:
+        upcast_line(raw)
+        return parse_event(raw)
+    except ValueError as err:  # 含 pydantic ValidationError（ValueError 子类）
+        msg = f"事件校验失败: {err}"
+        raise MalformedLineError(msg) from err
+
+
 class EventStore(Protocol):
     """事件存储协议（L1；实现：本地分片 JSONL，架构 5 接口表）。"""
 
@@ -53,6 +78,10 @@ class EventStore(Protocol):
     def iter_lines(self, writer_id: str) -> Iterator[str]: ...
 
     def read_shard(self, writer_id: str) -> Iterator[Event]: ...
+
+    def writer_ids(self) -> tuple[str, ...]: ...
+
+    def torn_tail_bytes(self, writer_id: str) -> int: ...
 
 
 class JsonlEventStore:
@@ -87,21 +116,11 @@ class JsonlEventStore:
         return lines, torn_bytes
 
     def _parse_line(self, where: str, line: str) -> Event:
-        """单行 → Event：拒绝重复键、refuse-newer、未登记词表。"""
+        """单行 → Event：统一走 parse_stored_line，补 where 定位前缀。"""
         try:
-            raw = loads_strict(line)
-        except ValueError as err:
-            msg = f"{where} JSON 非法（含重复键则拒绝）: {err}"
-            raise MalformedLineError(msg) from err
-        if not isinstance(raw, dict):
-            msg = f"{where} 不是 JSON 对象"
-            raise MalformedLineError(msg)
-        try:
-            upcast_line(raw)
-            return parse_event(raw)
-        except ValueError as err:  # 含 pydantic ValidationError（ValueError 子类）
-            msg = f"{where} 事件校验失败: {err}"
-            raise MalformedLineError(msg) from err
+            return parse_stored_line(line)
+        except MalformedLineError as err:
+            raise MalformedLineError(f"{where} {err}") from err
 
     def _scan(self, writer_id: str) -> tuple[list[Event], int]:
         """完整解析全分片：(事件列表, torn 尾字节数)。完整行损坏即抛（fail-closed）。"""
@@ -126,6 +145,28 @@ class JsonlEventStore:
         """seq 源头：截断后最后完整行 seq + 1（P6）；空/新分片 → 0。"""
         events, _ = self._scan(writer_id)
         return events[-1].seq + 1 if events else 0
+
+    def writer_ids(self) -> tuple[str, ...]:
+        """盘上现存分片的 writer_id 清单（确定性序）。
+
+        注册表是每次启动重建的内存件；日志盘上事实优先——重放按本方法枚举，
+        不依赖当前注册态（架构 5：注册表管注册，日志管历史）。
+        """
+        events_dir = self._root / "events"
+        if not events_dir.exists():
+            return ()
+        return tuple(
+            sorted(
+                path.stem
+                for path in events_dir.glob("*.jsonl")
+                if WRITER_ID_RE.match(path.stem)
+            )
+        )
+
+    def torn_tail_bytes(self, writer_id: str) -> int:
+        """未闭合尾字节数（读时不动文件；D1 检测点，重放报告用）。"""
+        _, torn_bytes = self._complete_lines(writer_id)
+        return torn_bytes
 
     # --- 写侧 ---
 
