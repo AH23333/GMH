@@ -1,0 +1,176 @@
+"""PEP 证人：双入口语义 + writer 绑定 + 零审计拒绝 fail-closed（架构 7.2 / v5.2 H3）。
+
+Stubs 注入 PDP 与审计出口；真实 EWS 集成见 test_event_write_service.py。
+"""
+
+import pytest
+import uuid_utils
+
+from harness.governance.pep import PEP
+from harness.protocol.canonical import JSONValue
+from harness.protocol.decision import Decision
+from harness.protocol.event import EventDraft
+from harness.session import SessionContext
+from harness.substrate.writer_registry import WriterRegistry, WriterSpec
+
+
+def _registry() -> WriterRegistry:
+    registry = WriterRegistry()
+    for writer_id in ("intermediary", "worker-a"):
+        registry.register(
+            WriterSpec(
+                writer_id=writer_id,
+                shard_path=f"events/{writer_id}.jsonl",
+                permission_domain="main",
+            )
+        )
+    return registry
+
+
+def _draft(writer_id: str = "intermediary", event_type: str = "route_decision") -> EventDraft:
+    return EventDraft(
+        event_type=event_type,
+        writer_id=writer_id,
+        uuid_v7=str(uuid_utils.uuid7()),
+        intent="test-intent",
+        decision="record",
+    )
+
+
+def _session(writer_id: str = "intermediary") -> SessionContext:
+    return SessionContext(session_id="sess-1", writer_id=writer_id)
+
+
+class StubPDP:
+    def __init__(self, decision: Decision) -> None:
+        self.decision = decision
+        self.calls: list[tuple[str, str, str]] = []
+
+    def decide(
+        self,
+        actor: str,
+        action: str,
+        resource: str,
+        view_ref: str | None = None,
+    ) -> Decision:
+        self.calls.append((actor, action, resource))
+        return self.decision
+
+
+class RecordingSink:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict[str, JSONValue], SessionContext]] = []
+
+    def append_event_audit(
+        self,
+        event_type: str,
+        payload: dict[str, JSONValue],
+        session: SessionContext,
+    ) -> object:
+        self.calls.append((event_type, payload, session))
+        return None
+
+
+def _pep(pdp: StubPDP, sink: RecordingSink | None = None) -> PEP:
+    pep = PEP(pdp, _registry())
+    if sink is not None:
+        pep.bind_audit_sink(sink)
+    return pep
+
+
+def test_allow_no_audit_emitted() -> None:
+    pdp = StubPDP(Decision(result="allow", decision_source="rule"))
+    sink = RecordingSink()
+    decision = _pep(pdp, sink).check(_draft(), _session())
+    assert decision.result == "allow"
+    assert sink.calls == []
+    assert pdp.calls == [("intermediary", "write_event", "route_decision")]
+
+
+def test_deny_emits_pep_denied_with_payload() -> None:
+    pdp = StubPDP(
+        Decision(
+            result="deny",
+            reason_code="cross-capability-boundary",
+            decision_source="rule",
+        )
+    )
+    sink = RecordingSink()
+    draft = _draft()
+    decision = _pep(pdp, sink).check(draft, _session())
+    assert decision.result == "deny"
+    assert len(sink.calls) == 1
+    event_type, payload, session = sink.calls[0]
+    assert event_type == "pep_denied"
+    assert payload["actor"] == "intermediary"
+    assert payload["action"] == "write_event"
+    assert payload["resource"] == "route_decision"
+    assert payload["event_uuid_v7"] == draft.uuid_v7
+    assert payload["reason_code"] == "cross-capability-boundary"
+    assert session.session_id == "sess-1"
+
+
+def test_approval_required_emits_audit_immediately() -> None:
+    """架构 7.2：判出待批当刻落事件，等待期崩溃也不丢待批请求。"""
+    pdp = StubPDP(
+        Decision(
+            result="approval_required",
+            reason_code="core-doc-write",
+            decision_source="rule",
+        )
+    )
+    sink = RecordingSink()
+    decision = _pep(pdp, sink).check(_draft(), _session())
+    assert decision.result == "approval_required"
+    assert sink.calls[0][0] == "approval_required"
+    assert sink.calls[0][1]["reason_code"] == "core-doc-write"
+
+
+def test_writer_mismatch_denies_without_pdp() -> None:
+    """writer 绑定（H3）：event 与会话 writer 不符即拒，PDP 不参与。"""
+    pdp = StubPDP(Decision(result="allow", decision_source="rule"))
+    sink = RecordingSink()
+    decision = _pep(pdp, sink).check(
+        _draft(writer_id="worker-a"), _session(writer_id="intermediary")
+    )
+    assert decision.result == "deny"
+    assert decision.reason_code == "writer-mismatch"
+    assert pdp.calls == []  # PDP 未被咨询：绑定检查先行
+    assert sink.calls[0][0] == "pep_denied"
+    assert sink.calls[0][1]["event_writer_id"] == "worker-a"
+    assert sink.calls[0][1]["reason_code"] == "writer-mismatch"
+
+
+def test_audit_rejects_non_whitelist_event_type() -> None:
+    sink = RecordingSink()
+    pep = _pep(StubPDP(Decision(result="allow", decision_source="rule")), sink)
+    with pytest.raises(ValueError, match=r"白名单外事件"):
+        pep.audit("route_decision", {}, _session())
+
+
+def test_audit_without_bound_sink_fails_closed() -> None:
+    pep = _pep(StubPDP(Decision(result="allow", decision_source="rule")))
+    with pytest.raises(RuntimeError, match=r"审计出口未绑定"):
+        pep.audit("pep_denied", {}, _session())
+
+
+def test_deny_without_bound_sink_fails_closed() -> None:
+    """零审计拒绝路径不允许存在（架构 v5.2 H3）：出口未绑定 → RuntimeError。"""
+    pdp = StubPDP(Decision(result="deny", decision_source="rule"))
+    with pytest.raises(RuntimeError, match=r"审计出口未绑定"):
+        _pep(pdp).check(_draft(), _session())
+
+
+def test_unregistered_session_writer_is_wiring_error() -> None:
+    """会话 writer 未注册＝装配错误（KeyError），不是策略拒绝。"""
+    pdp = StubPDP(Decision(result="allow", decision_source="rule"))
+    with pytest.raises(KeyError, match=r"未注册的 writer"):
+        _pep(pdp).check(_draft(), _session(writer_id="ghost"))
+
+
+def test_pdp_receives_event_type_as_resource() -> None:
+    pdp = StubPDP(Decision(result="allow", decision_source="rule"))
+    _pep(pdp, RecordingSink()).check(
+        _draft(event_type="assemble_select"), _session()
+    )
+    assert pdp.calls == [("intermediary", "write_event", "assemble_select")]
