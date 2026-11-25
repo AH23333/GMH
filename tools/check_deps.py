@@ -1,0 +1,81 @@
+"""包依赖红线检查（蓝图 §2 依赖图为唯一真源）。
+
+规则：
+- 逐文件扫描 import，超出允许边即 FAIL；
+- 相对导入一律禁止（可 grep 性；绝对 import harness.*）；
+- protocol（L0）零 IO 红线：不 import 任何包外模块（蓝图 §3）；
+- 顶层模块（main / bootstrap / session / __main__ / __init__）可 import 任意层。
+
+用法：python tools/check_deps.py（退出码 0=通过，1=违规）。
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src" / "harness"
+
+#: 允许边（蓝图 §2 mermaid 图逐边誊写；L4→L3 已降级为 L4→L2，§1 裁决）
+ALLOWED_IMPORTERS: dict[str, set[str]] = {
+    "protocol": set(),
+    "substrate": {"protocol"},
+    "versioning": {"protocol", "substrate"},
+    "context": {"protocol", "substrate", "versioning"},
+    "governance": {"protocol", "substrate", "versioning"},
+    "runtime": {"protocol", "versioning", "context", "governance", "security"},
+    "integration": {"runtime"},
+    "product": {"protocol", "versioning", "runtime", "integration"},
+    "security": {"protocol"},
+}
+
+#: src/harness 根模块：可 import 任意层（bootstrap 装配需要，P8 白名单）
+TOP_LEVEL_MODULES = {"main", "bootstrap", "session", "__main__", "__init__"}
+
+#: protocol 零 IO 红线 denylist（蓝图 §3："L0 纯类型，零 IO"）
+PROTOCOL_IO_DENYLIST = {
+    "os", "sys", "io", "pathlib", "subprocess", "socket", "threading",
+    "asyncio", "http", "urllib", "requests",
+}
+
+IMPORT_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+harness(?:\.([a-z_]+))?", re.MULTILINE)
+RELATIVE_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+\.+", re.MULTILINE)
+
+
+def main() -> int:
+    violations: list[str] = []
+    for path in sorted(SRC.rglob("*.py")):
+        rel = path.relative_to(SRC)
+        parts = rel.parts
+        if len(parts) == 1:
+            continue  # 顶层模块：允许 import 任意层
+        pkg = parts[0]
+        if pkg not in ALLOWED_IMPORTERS:
+            continue  # 尚未在红线图内的目录（后续切片登记后再看护）
+        text = path.read_text(encoding="utf-8")
+        if RELATIVE_RE.search(text):
+            violations.append(f"{rel}: 禁止相对导入（用绝对 import harness.*）")
+        allowed = ALLOWED_IMPORTERS[pkg]
+        for match in IMPORT_RE.finditer(text):
+            target = match.group(1)
+            if target is None:
+                violations.append(f"{rel}: 禁止裸 `import harness` / `from harness import`")
+            elif target not in allowed and target != pkg:
+                violations.append(
+                    f"{rel}: import harness.{target} 超出允许边 {sorted(allowed)}"
+                )
+        if pkg == "protocol":
+            for name in PROTOCOL_IO_DENYLIST:
+                if re.search(rf"^[ \t]*(?:from|import)[ \t]+{name}\b", text, re.MULTILINE):
+                    violations.append(f"{rel}: protocol 零 IO 红线，禁 import {name}")
+    if violations:
+        print("FAIL: 依赖红线违规")
+        for violation in violations:
+            print(f"  - {violation}")
+        return 1
+    print("OK: 依赖红线检查通过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
