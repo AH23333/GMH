@@ -10,6 +10,7 @@
 import hashlib
 import json
 import math
+import re
 from typing import IO
 
 import rfc8785
@@ -19,6 +20,13 @@ type JSONScalar = str | float | bool | int | None
 type JSONValue = JSONScalar | list[JSONValue] | dict[str, JSONValue]
 
 GENESIS_PREV_HASH = "0" * 64
+
+_HASH64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def is_hash64(value: str) -> bool:
+    """SHA-256 身份判定：64 位小写 hex（引用/文件名共用，防伪造与路径穿越）。"""
+    return bool(_HASH64_RE.match(value))
 
 # --- rfc8785 0.1.4 的 -0 缺陷补丁（上游修复前本地兜底，jcs_vectors 闸门证人长期看护）---
 # rfc8785 0.1.4 将 -0.0 序列化为 "0"（其源码注释误称 "Python does not distinguish
