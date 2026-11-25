@@ -56,6 +56,12 @@ PROTOCOL_IO_DENYLIST = {
 IMPORT_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+harness(?:\.([a-z_]+))?", re.MULTILINE)
 RELATIVE_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+\.+", re.MULTILINE)
 
+#: 外部轮子 import 隔离（蓝图 §13.4-3）：langgraph 只出现在指定文件
+EXTERNAL_IMPORT_GUARDS: dict[str, frozenset[str]] = {
+    "langgraph": frozenset({"langgraph_kernel.py"}),
+}
+EXTERNAL_IMPORT_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+([a-z_][a-z0-9_.]*)", re.MULTILINE)
+
 
 def main() -> int:
     violations: list[str] = []
@@ -70,6 +76,14 @@ def main() -> int:
         text = path.read_text(encoding="utf-8")
         if RELATIVE_RE.search(text):
             violations.append(f"{rel}: 禁止相对导入（用绝对 import harness.*）")
+        for match in EXTERNAL_IMPORT_RE.finditer(text):
+            root_pkg = match.group(1).split(".")[0]
+            allowed_files = EXTERNAL_IMPORT_GUARDS.get(root_pkg)
+            if allowed_files is not None and path.name not in allowed_files:
+                violations.append(
+                    f"{rel}: import {root_pkg} 只许出现在 {sorted(allowed_files)}"
+                    "（蓝图 §13.4-3 import 隔离）"
+                )
         allowed = ALLOWED_IMPORTERS[pkg]
         for match in IMPORT_RE.finditer(text):
             target = match.group(1)
