@@ -1,0 +1,24 @@
+{
+  "default": "deny",
+  "rules": [
+    {
+      "actor": "user",
+      "action": "*",
+      "resource": "*",
+      "result": "allow",
+      "notes": "用户主权（构想 1：human sovereignty）"
+    },
+    {
+      "actor": "intermediary",
+      "action": "write_event",
+      "resource": "*",
+      "result": "allow"
+    },
+    {
+      "actor": "worker-*",
+      "action": "write_event",
+      "resource": "*",
+      "result": "allow"
+    }
+  ]
+}
