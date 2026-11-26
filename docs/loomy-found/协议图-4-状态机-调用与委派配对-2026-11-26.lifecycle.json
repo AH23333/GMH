@@ -1,0 +1,60 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "协议图 · 调用与委派配对",
+    "subtitle": "工具对 4008 → 4009 · 委派对 4010 → 4011 —— call_id 是配对唯一键",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-4-状态机-调用与委派配对-2026-11-26.html",
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "mainPath": ["idle", "tool_open", "tool_closed"],
+  "states": [
+    { "id": "idle", "type": "start", "label": "空闲", "sublabel": "无开放调用", "tag": "起点", "step": "01" },
+    { "id": "tool_open", "type": "active", "label": "工具调用中", "sublabel": "4008 · call_id=uuid_v7", "tag": "工具对", "step": "02" },
+    { "id": "tool_closed", "type": "success", "label": "已配对", "sublabel": "4009 · 工具结果闭", "tag": "终点", "step": "03" },
+    { "id": "handoff_open", "type": "active", "label": "委派中", "sublabel": "4010 · 派出", "tag": "委派对" },
+    { "id": "handoff_closed", "type": "success", "label": "已汇报", "sublabel": "4011 · worker_report", "tag": "委派对" },
+    { "id": "orphan", "type": "failure", "label": "孤儿结果", "sublabel": "2006 · 无对应调用", "tag": "配对异常" },
+    { "id": "rejected", "type": "failure", "label": "无 call_id 拒绝", "sublabel": "CALL_ID_REQUIRED", "tag": "词表纪律" }
+  ],
+  "transitions": [
+    { "id": "idle-tool_open", "from": "idle", "to": "tool_open", "label": "tool_call · 4008" },
+    { "id": "tool_open-tool_closed", "from": "tool_open", "to": "tool_closed", "label": "tool_result · 4009" },
+    { "id": "tool_open-orphan", "from": "tool_open", "to": "orphan", "label": "结果无调用 · 2006", "variant": "security" },
+    { "id": "idle-handoff_open", "from": "idle", "to": "handoff_open", "label": "handoff · 4010" },
+    { "id": "handoff_open-handoff_closed", "from": "handoff_open", "to": "handoff_closed", "label": "worker_report · 4011" },
+    { "id": "handoff_open-orphan", "from": "handoff_open", "to": "orphan", "label": "派出无汇报", "variant": "dashed" },
+    { "id": "idle-rejected", "from": "idle", "to": "rejected", "label": "无 call_id", "variant": "security" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "配对协议",
+      "items": [
+        "tool_call 以 call_id=uuid_v7 开，tool_result 以同 call_id 闭。",
+        "CALL_ID_REQUIRED = { tool_call, tool_result, handoff }，无 call_id 不入链。",
+        "handoff 的 call_id 指向触发派发的 tool_call（P20）。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "委派对",
+      "items": [
+        "委派 4010 派出，worker_report 4011 回。",
+        "中介派子 AI；调查子 AI 同为 handoff 指向的调查 worker。",
+        "子 AI 无 events/ 直接写权，事件由主进程代写。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "孤儿两态",
+      "items": [
+        "孤儿结果（2006）：tool_result 无对应 tool_call。",
+        "孤儿委派：handoff 派出后无 worker_report，进缺口清单。",
+        "两类孤儿都落盘可查，不许静默丢弃。"
+      ]
+    }
+  ]
+}

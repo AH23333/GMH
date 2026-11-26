@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "协议图 · 完整性与重放",
+    "subtitle": "撕裂尾恢复（S5）+ 复刻校验裁决（S9）—— 发现不许直改盘上历史",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-7-状态机-完整性与重放-2026-11-26.html",
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "mainPath": ["steady", "replaying", "findings", "adjudicated"],
+  "states": [
+    { "id": "steady", "type": "start", "label": "盘上一致", "sublabel": "哈希链完好", "tag": "起点", "step": "01" },
+    { "id": "replaying", "type": "active", "label": "复刻校验中", "sublabel": "prev_hash 全链复算", "tag": "重放", "step": "02" },
+    { "id": "findings", "type": "decision", "label": "发现清单", "sublabel": "3004 / 3005 / 链断", "tag": "裁决门", "step": "03" },
+    { "id": "adjudicated", "type": "success", "label": "已裁决回填", "sublabel": "经审批流", "tag": "终点", "step": "04" },
+    { "id": "torn", "type": "waiting", "label": "撕裂尾", "sublabel": "崩溃残留半行", "tag": "恢复" },
+    { "id": "recovered", "type": "active", "label": "已恢复", "sublabel": "4007 · 截断留痕", "tag": "恢复" }
+  ],
+  "transitions": [
+    { "id": "steady-replaying", "from": "steady", "to": "replaying", "label": "定期/手动重放" },
+    { "id": "replaying-steady", "from": "replaying", "to": "steady", "label": "无发现", "variant": "dashed" },
+    { "id": "replaying-findings", "from": "replaying", "to": "findings", "label": "发现 · 3004/3005" },
+    { "id": "findings-adjudicated", "from": "findings", "to": "adjudicated", "label": "人工裁决回填" },
+    { "id": "steady-torn", "from": "steady", "to": "torn", "label": "崩溃残留", "variant": "security" },
+    { "id": "torn-recovered", "from": "torn", "to": "recovered", "label": "截断 · 4007" },
+    { "id": "recovered-replaying", "from": "recovered", "to": "replaying", "label": "恢复后复刻", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "撕裂尾",
+      "items": [
+        "崩溃可能残留半行 JSON，fail-closed 截断，不许带病续写。",
+        "恢复动作落 4007 留痕在册，恢复本身是事件。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "复刻校验",
+      "items": [
+        "重放 = 从盘上复算 prev_hash 哈希链 + 全序（wall_ms · logical · writer_id · seq）。",
+        "复现的判断流与盘上事件对得上，协议才算自洽。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "发现与裁决",
+      "items": [
+        "3004 重复 / 3005 id 冲突 / 链断，进发现清单。",
+        "发现不许直改盘上历史，人工裁决经审批流回填。",
+        "回填事件同样入链，保持 append-only。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "会话恢复",
+      "items": [
+        "重启后从盘上重建会话状态，撕裂尾处理先行。",
+        "会话单 writer 是已知缺口（super-agent 审查在册）。"
+      ]
+    }
+  ]
+}

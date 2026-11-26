@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "协议图 · 提交锚点",
+    "subtitle": "语义边界的四臂 fail-closed —— trailer 五键即锚点",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-6-状态机-提交锚点-2026-11-26.html",
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "mainPath": ["no_anchor", "armed", "verifying", "committed"],
+  "states": [
+    { "id": "no_anchor", "type": "start", "label": "无锚点", "sublabel": "会话起始", "tag": "起点", "step": "01" },
+    { "id": "armed", "type": "active", "label": "待提交", "sublabel": "有新事件", "tag": "水位", "step": "02" },
+    { "id": "verifying", "type": "decision", "label": "四臂校验", "sublabel": "fail-closed", "tag": "提交门", "step": "03" },
+    { "id": "committed", "type": "success", "label": "已提交", "sublabel": "锚点推进 · 回执", "tag": "终点", "step": "04" },
+    { "id": "rejected", "type": "failure", "label": "提交拒绝", "sublabel": "3006 · 审计在册", "tag": "fail-closed" }
+  ],
+  "transitions": [
+    { "id": "no_anchor-armed", "from": "no_anchor", "to": "armed", "label": "事件入链" },
+    { "id": "armed-verifying", "from": "armed", "to": "verifying", "label": "commit 语义边界" },
+    { "id": "verifying-committed", "from": "verifying", "to": "committed", "label": "四臂通过" },
+    { "id": "verifying-rejected", "from": "verifying", "to": "rejected", "label": "任一臂拒 · 3006", "variant": "security" },
+    { "id": "rejected-armed", "from": "rejected", "to": "armed", "label": "修正后重试", "variant": "dashed" },
+    { "id": "committed-armed", "from": "committed", "to": "armed", "label": "新事件再入", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "trailer 五键",
+      "items": [
+        "Event-Seq / Event-Uuid：锚点水位与身份。",
+        "Event-Writer / Event-Note：写者与注记。",
+        "X-Note：外注扩展位。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "四臂 fail-closed",
+      "items": [
+        "无新事件 / 无锚点 / 锚点失效 / 已重放，任一成立即拒绝。",
+        "拒绝落 3006 审计在册，不静默。",
+        "分片文件行级 union 合并，锚点 uuid 可跨分片定位。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "提交回执",
+      "items": [
+        "CommitReceipt：commit_hash / event_seq / event_uuid / event_count / total_events。",
+        "commit 是协议的语义边界，回执是可核对凭据。"
+      ]
+    }
+  ]
+}

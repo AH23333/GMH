@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "协议图 · 审批流",
+    "subtitle": "审批对 3002 → 3003 —— 人机边界上的裁决与重提交核验",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-3-状态机-审批流-2026-11-26.html",
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "mainPath": ["none", "required", "granted", "consumed"],
+  "states": [
+    { "id": "none", "type": "start", "label": "无审批", "sublabel": "策略直行", "tag": "起点", "step": "01" },
+    { "id": "required", "type": "waiting", "label": "需审批", "sublabel": "3002 · 等用户裁决", "tag": "人机门", "step": "02" },
+    { "id": "granted", "type": "active", "label": "已批", "sublabel": "3003 · 待重提交", "tag": "已裁决", "step": "03" },
+    { "id": "consumed", "type": "success", "label": "已消费", "sublabel": "approval_ref 核验通过", "tag": "终点", "step": "04" },
+    { "id": "denied", "type": "failure", "label": "已拒", "sublabel": "3001 · 拒绝必审计", "tag": "策略拒绝" },
+    { "id": "rejected", "type": "failure", "label": "重提交拒绝", "sublabel": "身份不匹配", "tag": "核验失败" },
+    { "id": "gap", "type": "failure", "label": "审批缺口", "sublabel": "已批无消费", "tag": "待处理" }
+  ],
+  "transitions": [
+    { "id": "none-required", "from": "none", "to": "required", "label": "需审批 · 3002", "variant": "security" },
+    { "id": "required-granted", "from": "required", "to": "granted", "label": "批准 · 3003" },
+    { "id": "required-denied", "from": "required", "to": "denied", "label": "拒绝 · 3001", "variant": "security" },
+    { "id": "granted-consumed", "from": "granted", "to": "consumed", "label": "重提交核验通过" },
+    { "id": "granted-rejected", "from": "granted", "to": "rejected", "label": "身份不匹配", "variant": "security" },
+    { "id": "granted-gap", "from": "granted", "to": "gap", "label": "缺口检测", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "审批对",
+      "items": [
+        "检查判 approval_required → 落 3002，payload 记原事件 event_uuid_v7。",
+        "用户裁决：approve → 3003（approval_granted）；deny → 3001（pep_denied，拒绝必审计）。",
+        "批准对象是可校验承诺，不是内存状态。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "重提交协议",
+      "items": [
+        "重提交身份 = 同 uuid_v7 + payload hash，二者任一不匹配即拒。",
+        "ApprovalRef 双锚定：required_id（3002）→ granted_id（3003）两次核验。",
+        "核验通过才算消费，事件 approval_ref 指回审批链。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "缺口",
+      "items": [
+        "已批无消费 = 审批缺口，进缺口清单待处理。",
+        "缺口不阻断主链，但对账时必须可见。"
+      ]
+    }
+  ]
+}

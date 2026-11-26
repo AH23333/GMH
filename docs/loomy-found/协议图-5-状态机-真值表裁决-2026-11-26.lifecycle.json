@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "协议图 · 真值表裁决",
+    "subtitle": "报（user_reported）→ 派（handoff）→ verdict —— 警告、阻断与用户覆盖",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-5-状态机-真值表裁决-2026-11-26.html",
+    "animation": "trace",
+    "quality_profile": "showcase"
+  },
+  "mainPath": ["clean", "warned", "dispatched", "cleared"],
+  "states": [
+    { "id": "clean", "type": "start", "label": "无警告", "sublabel": "真值表无未决", "tag": "起点", "step": "01" },
+    { "id": "warned", "type": "waiting", "label": "警告未验证", "sublabel": "2001 / 2002 · 每报必落", "tag": "报", "step": "02" },
+    { "id": "dispatched", "type": "active", "label": "已派调查", "sublabel": "handoff → 调查 worker", "tag": "派", "step": "03" },
+    { "id": "cleared", "type": "success", "label": "已解除", "sublabel": "verdict 证伪", "tag": "终点", "step": "04" },
+    { "id": "blocked", "type": "failure", "label": "阻断", "sublabel": "2004 · blocking_triggered", "tag": "verdict 证实" },
+    { "id": "overridden", "type": "success", "label": "用户覆盖", "sublabel": "2005 · 覆盖即事件", "tag": "人工出口" }
+  ],
+  "transitions": [
+    { "id": "clean-warned", "from": "clean", "to": "warned", "label": "报 · 2001/2002" },
+    { "id": "warned-dispatched", "from": "warned", "to": "dispatched", "label": "派 · handoff" },
+    { "id": "dispatched-blocked", "from": "dispatched", "to": "blocked", "label": "证实 · 2004", "variant": "security" },
+    { "id": "dispatched-cleared", "from": "dispatched", "to": "cleared", "label": "证伪 · 解除" },
+    { "id": "blocked-overridden", "from": "blocked", "to": "overridden", "label": "覆盖 · 2005", "variant": "dashed" },
+    { "id": "warned-blocked", "from": "warned", "to": "blocked", "label": "分歧升级", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "真值表三列",
+      "items": [
+        "报：user_reported 每报必落（2001 未验证 / 2002 分歧）。",
+        "派：handoff 指向调查 worker，不是任意子 AI。",
+        "verdict：调查 worker_report 自标 claims_issue / evidence_verdict。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "证实与证伪",
+      "items": [
+        "verdict 证实 → 2004 blocking_triggered，挂起或阻断。",
+        "verdict 证伪 → 解除警告，回主链。",
+        "裁决实现：warning_engine 挂起/阻断两级。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "覆盖与在册",
+      "items": [
+        "用户覆盖（2005）可越过阻断，覆盖本身是事件。",
+        "2003 dissent_observed 在册预留，暂无生产链。"
+      ]
+    }
+  ]
+}
