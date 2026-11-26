@@ -37,7 +37,7 @@ from harness.protocol.canonical import (
     loads_strict,
 )
 from harness.protocol.event import Event
-from harness.protocol.order import sort_events
+from harness.protocol.order import OrderKey, sort_events
 from harness.substrate.event_store import EventStore, parse_stored_line
 
 
@@ -251,13 +251,6 @@ class ReplayService:
 
     @staticmethod
     def _ordered(group: list[_Record]) -> list[_Record]:
-        """组内确定性序：OrderKey（wall, logical, writer, seq）。"""
-        return sorted(
-            group,
-            key=lambda r: (
-                r.event.hlc.wall_ms,
-                r.event.hlc.logical,
-                r.writer_id,
-                r.seq,
-            ),
-        )
+        """组内确定性序：OrderKey（wall, logical, writer, seq）——LF-14：
+        直接复用 protocol.order 唯一排序入口的键提取，不内联四元组。"""
+        return sorted(group, key=lambda r: OrderKey.from_event(r.event))

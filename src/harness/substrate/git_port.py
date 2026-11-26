@@ -11,6 +11,10 @@ import subprocess
 from pathlib import Path
 from typing import Protocol
 
+#: LF-07：一切 spawn 防黑窗闪（"windowsHide" 纪律的 Python 落地——
+#: creationflags=CREATE_NO_WINDOW；POSIX 下常量缺省 0）
+_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 
 class GitPort(Protocol):
     """git 提交端口协议（CommitService 依赖注入面）。"""
@@ -33,6 +37,7 @@ def _run_git(repo: Path, *args: str, stdin_text: str | None = None) -> str:
         text=True,
         encoding="utf-8",
         check=False,
+        creationflags=_CREATE_NO_WINDOW,
     )
     if completed.returncode != 0:
         stderr_tail = completed.stderr.strip()[-400:]
@@ -54,6 +59,7 @@ class CliGitPort:
             text=True,
             encoding="utf-8",
             check=False,
+            creationflags=_CREATE_NO_WINDOW,
         )
         return completed.returncode == 0 and completed.stdout.strip() == "true"
 
@@ -85,6 +91,7 @@ class CliGitPort:
             text=True,
             encoding="utf-8",
             check=False,
+            creationflags=_CREATE_NO_WINDOW,
         )
         if completed.returncode != 0:
             return None

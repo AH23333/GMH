@@ -23,6 +23,8 @@ TRAILER_EVENT_SEQ = "Event-Seq"
 TRAILER_EVENT_UUID = "Event-Uuid"
 TRAILER_EVENT_COUNT = "Event-Count"
 TRAILER_REVERSIBLE = "Reversible"
+#: LF-12：`Event-Seq` 是 per-writer seq 非全局序号——补 writer 身份防跨分片误比
+TRAILER_EVENT_WRITER = "Event-Writer"
 
 #: Reversible 聚合的覆盖范围事件（工具/委派——已执行副作用载体）
 _REVERSIBLE_SCOPE_EVENT_TYPES = frozenset({"tool_call", "tool_result", "handoff"})
@@ -88,6 +90,7 @@ class CommitService:
         trailers = {
             TRAILER_EVENT_SEQ: str(tail.seq),
             TRAILER_EVENT_UUID: tail.uuid_v7,
+            TRAILER_EVENT_WRITER: tail.writer_id,
             TRAILER_EVENT_COUNT: str(len(covered)),
             TRAILER_REVERSIBLE: "yes" if reversible else "no",
         }

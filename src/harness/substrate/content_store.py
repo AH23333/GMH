@@ -8,6 +8,7 @@
 """
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -54,12 +55,21 @@ class FsContentStore:
         ref = ContentRef(hash=sha256_hex(data), kind=kind, media_type=media_type)
         path = self.object_path(ref)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.tmp")
-        with tmp.open("wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)  # 原子落位：读者只见完整旧版或完整新版
+        # LF-13：mkstemp 随机临时名——固定 `.{hash}.tmp` 同 hash 并发写互踩；
+        # os.replace 原子落位不变（读者只见完整旧版或完整新版）。
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+        )
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)  # 原子落位：读者只见完整旧版或完整新版
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         return ref
 
     def get(self, ref: ContentRef) -> bytes:

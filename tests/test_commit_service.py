@@ -92,9 +92,14 @@ class TestInitGitAttributes:
         assert attrs.exists()
         text = attrs.read_text(encoding="utf-8")
         assert "*.jsonl text eol=lf" in text
-        # 守则：规则行（非注释）严禁 merge=union
+        # LF-15：显式禁用 union 驱动（-merge=union → merge: unset——
+        # 双侧改动的 jsonl 合并即 CONFLICT，fail-loud 不静默交错）
+        assert "*.jsonl -merge=union" in text
+        # 守则：规则行严禁"设置"merge=union（负向赋值 -merge=union 除外）
         rule_lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
-        assert all("merge=union" not in ln for ln in rule_lines)
+        assert all(
+            "merge=union" not in ln.replace("-merge=union", "") for ln in rule_lines
+        )
 
     def test_init_creates_git_repo_idempotent(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
@@ -110,9 +115,18 @@ class TestCliGitPort:
         assert port.last_trailers() is None
         (repo / "events" / "main.jsonl").write_text("{}\n", encoding="utf-8")
         port.stage_all()
-        commit_hash = port.commit("语义边界", {"Event-Seq": "3", "Reversible": "no"})
+        # LF-11：值含冒号（git trailer 分隔符）也须原样往返——
+        # last_trailers 按首个冒号 partition，冒号值不得被截断
+        commit_hash = port.commit(
+            "语义边界",
+            {"Event-Seq": "3", "Reversible": "no", "X-Note": "a:b=c"},
+        )
         assert len(commit_hash) == 40
-        assert port.last_trailers() == {"Event-Seq": "3", "Reversible": "no"}
+        assert port.last_trailers() == {
+            "Event-Seq": "3",
+            "Reversible": "no",
+            "X-Note": "a:b=c",
+        }
 
     def test_not_a_git_repo_fail_closed(self, tmp_path: Path) -> None:
         bare = tmp_path / "bare"
@@ -139,8 +153,17 @@ class TestCommitService:
         assert receipt.event_uuid == tail.uuid_v7
         trailers = port.last_trailers()
         assert trailers is not None
+        # LF-12：锚点 trailer 五键齐——含 Event-Writer（per-writer 分片身份）
+        assert set(trailers) == {
+            "Event-Seq",
+            "Event-Uuid",
+            "Event-Writer",
+            "Event-Count",
+            "Reversible",
+        }
         assert trailers["Event-Seq"] == "0"
         assert trailers["Event-Uuid"] == tail.uuid_v7
+        assert trailers["Event-Writer"] == session.writer_id
         assert trailers["Event-Count"] == "1"
         assert trailers["Reversible"] == "yes"
 

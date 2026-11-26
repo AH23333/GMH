@@ -67,6 +67,34 @@ EXTERNAL_IMPORT_GUARDS: dict[str, frozenset[str]] = {
 }
 EXTERNAL_IMPORT_RE = re.compile(r"^[ \t]*(?:from|import)[ \t]+([a-z_][a-z0-9_.]*)", re.MULTILINE)
 
+#: LF-07 静态看护：一切 spawn 防黑窗闪——"windowsHide" 纪律（Node 术语）的
+#: Python 落地为 `creationflags=CREATE_NO_WINDOW`。正则同时抓
+#: subprocess.run/check_call/check_output/call、Popen、.spawn——
+#: `run` 不被 spawn 词命中，须显式列出。
+SPAWN_CALL_RE = re.compile(
+    r"subprocess\.(?:run|Popen|check_call|check_output|call)\("
+    r"|(?<![\w.])Popen\("
+    r"|\.spawn\("
+)
+SPAWN_WINDOW = 800  # spawn 调用实参窗（多行调用内的防黑窗旗标须落在此窗）
+
+
+def spawn_window_hide_violations(text: str) -> list[int]:
+    """spawn 调用点缺 `CREATE_NO_WINDOW` 的行号清单（LF-07 静态看护）。
+
+    每个调用的检查窗截止到下一调用起点（或 SPAWN_WINDOW 上限）——
+    避免邻近调用的旗标遮蔽本调用的缺失。
+    """
+    matches = list(SPAWN_CALL_RE.finditer(text))
+    bad: list[int] = []
+    for index, match in enumerate(matches):
+        end = match.start() + SPAWN_WINDOW
+        if index + 1 < len(matches):
+            end = min(end, matches[index + 1].start())
+        if "CREATE_NO_WINDOW" not in text[match.start() : end]:
+            bad.append(text.count("\n", 0, match.start()) + 1)
+    return bad
+
 
 def main() -> int:
     violations: list[str] = []
@@ -79,6 +107,10 @@ def main() -> int:
         if pkg not in ALLOWED_IMPORTERS:
             continue  # 尚未在红线图内的目录（后续切片登记后再看护）
         text = path.read_text(encoding="utf-8")
+        for line_no in spawn_window_hide_violations(text):
+            violations.append(
+                f"{rel}: spawn 调用缺 CREATE_NO_WINDOW（LF-07 防黑窗）第 {line_no} 行"
+            )
         if RELATIVE_RE.search(text):
             violations.append(f"{rel}: 禁止相对导入（用绝对 import harness.*）")
         for match in EXTERNAL_IMPORT_RE.finditer(text):

@@ -109,6 +109,28 @@ class TestWhitelist:
         result = redactor.redact("sk-abcdef01")  # 无来源路径：白名单不生效
         assert "sk-abcdef01" not in result.text
 
+    def test_whitelist_match_is_case_sensitive(self, tmp_path: Path) -> None:
+        """LF-10：白名单匹配大小写敏感（fnmatchcase）——
+
+        Windows 下 fnmatch 会折叠大小写（跨平台漂移，踩坑 012），
+        events/MAIN.jsonl 白名单不得放行 events/main.jsonl。
+        """
+        rules = write_rules(
+            tmp_path,
+            [
+                {
+                    "rule_id": "api-key",
+                    "pattern": r"sk-[0-9a-f]{8}",
+                    "whitelist": ["events/MAIN.jsonl"],
+                }
+            ],
+        )
+        redactor = RegexRedactor(rules)
+        hit = redactor.redact("sk-abcdef01", source_path="events/main.jsonl")
+        assert "sk-abcdef01" not in hit.text  # 大小写不同：不豁免，照常脱敏
+        kept = redactor.redact("sk-abcdef01", source_path="events/MAIN.jsonl")
+        assert kept.text == "sk-abcdef01"
+
 
 class TestOverlapResolution:
     def test_same_start_longer_match_wins(self, tmp_path: Path) -> None:

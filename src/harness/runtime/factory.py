@@ -14,6 +14,8 @@
 """
 
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -104,10 +106,14 @@ def build_runtime_config(
     resolved_work_dir = Path(work_dir)
     resolved_work_dir.mkdir(parents=True, exist_ok=True)
     if api_key is not None:
-        cred_path = resolved_work_dir / "credentials.json"
-        cred_path.write_text(
-            json.dumps({service: api_key}), encoding="utf-8"
+        # LF-09：mkstemp 随机名——固定名 credentials.json 崩溃残留且同
+        # work_dir 双实例互踩；close() 随上下文退出删除不变。
+        handle, name = tempfile.mkstemp(
+            prefix="credentials-", suffix=".json", dir=resolved_work_dir
         )
+        with os.fdopen(handle, "w", encoding="utf-8") as f:
+            f.write(json.dumps({service: api_key}))
+        cred_path = Path(name)
     else:
         assert credentials_file is not None  # 恰一入口已校验
         cred_path = Path(credentials_file)

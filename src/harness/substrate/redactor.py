@@ -97,11 +97,13 @@ class RegexRedactor:
         return tuple(rules)
 
     def _whitelisted(self, rule: _Rule, source_path: str | None) -> bool:
-        """P11：白名单按 rule_id × path 评估（fnmatch 通配；路径归一 `/` 分隔）。"""
+        """P11：白名单按 rule_id × path 评估（fnmatchcase 通配；路径归一 `/`
+        分隔——LF-10：Windows fnmatch 大小写折叠 = 跨平台漂移，踩坑 012
+        与 egress allowlist 同款换 fnmatchcase）。"""
         if source_path is None:
             return False
         normalized = source_path.replace("\\", "/")
-        return any(fnmatch.fnmatch(normalized, pat) for pat in rule.whitelist)
+        return any(fnmatch.fnmatchcase(normalized, pat) for pat in rule.whitelist)
 
     def redact(self, text: str, source_path: str | None = None) -> RedactionResult:
         """结构保持替换：只换命中片段；返回 (替换后文本, 发现列表)。"""

@@ -12,6 +12,9 @@
 - 子进程握手：主进程写 EgressConfig JSON → 子进程绑端口后写 ready_file
   {port, pid} → 主进程轮询就绪；子进程提前退出/超时 = RuntimeError
   （fail-closed，携 stderr 尾部取证）。
+- 已知边界（LF-09）：回环代理无调用方鉴权——同用户任意进程可借道注入
+  凭据；与威胁模型第三条一致属已知：阶段 1 SandboxPort 落地前，本机
+  其他进程视为域外。
 """
 
 import argparse
@@ -32,6 +35,10 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from harness.protocol.canonical import JSONValue
 from harness.security.credential_store import FileCredentialStore
+
+#: LF-07：一切 spawn 防黑窗闪（"windowsHide" 纪律的 Python 落地——
+#: creationflags=CREATE_NO_WINDOW；POSIX 下常量缺省 0）
+_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 #: 主进程等待子进程就绪的超时（秒）
 START_TIMEOUT_S = 10.0
@@ -207,9 +214,10 @@ def serve(config: EgressConfig) -> None:
         server = ThreadingHTTPServer((config.bind_host, 0), handler)
     ready = Path(config.ready_file)
     ready.parent.mkdir(parents=True, exist_ok=True)
-    ready.write_text(
-        json.dumps({"port": server.server_address[1], "pid": os.getpid()}), encoding="utf-8"
-    )
+    payload = json.dumps({"port": server.server_address[1], "pid": os.getpid()})
+    tmp = ready.with_name(ready.name + ".tmp")
+    tmp.write_text(payload, encoding="utf-8")
+    os.replace(tmp, ready)  # 原子落位：父进程轮询只见完整内容（LF-09）
     try:
         server.serve_forever()
     finally:
@@ -296,6 +304,7 @@ class EgressSupervisor:
                 stdout=subprocess.DEVNULL,
                 stderr=stderr_handle,
                 env=env,
+                creationflags=_CREATE_NO_WINDOW,
             )
         deadline = time.monotonic() + self._start_timeout_s
         while time.monotonic() < deadline:

@@ -131,8 +131,9 @@ def init_repo(root: Path, *, writer_id: str = DEFAULT_WRITER) -> Path:
     attrs = root / ".gitattributes"
     if not attrs.exists():
         attrs.write_text(
-            "# context-repo Git 守则（架构 §7.4：严禁 merge=union）\n"
-            "*.jsonl text eol=lf\n",
+            "# context-repo Git 守则（架构 §7.4：严禁 merge=union / 禁 rebase）\n"
+            "*.jsonl text eol=lf\n"
+            "*.jsonl -merge=union\n",
             encoding="utf-8",
         )
     CliGitPort(root).ensure_init()
