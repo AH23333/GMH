@@ -2,584 +2,539 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>领域模型一张图 —— 架构协议层抽象</title>
+<title>领域模型一张图 —— 有向图</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: #e2e8f0; font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; padding: 24px; }
-  code, .mono { font-family: Consolas, "JetBrains Mono", monospace; }
-
-  .poster { width: 2280px; margin: 0 auto; background: #ffffff; border: 3px solid #0f172a; }
-
-  /* ===== 标题带 ===== */
-  .masthead { background: #0f172a; color: #fff; padding: 26px 36px; }
-  .masthead h1 { font-size: 40px; letter-spacing: 2px; }
-  .masthead h1 small { font-size: 20px; font-weight: normal; color: #94a3b8; margin-left: 18px; }
-  .masthead .meta { margin-top: 10px; font-size: 15px; color: #cbd5e1; display: flex; gap: 28px; flex-wrap: wrap; }
-  .masthead .meta b { color: #f8fafc; }
-
-  /* ===== 图例带 ===== */
-  .legend { display: flex; gap: 18px; flex-wrap: wrap; padding: 14px 36px; background: #f1f5f9; border-bottom: 2px solid #0f172a; font-size: 14px; align-items: center; }
-  .lg { display: inline-flex; align-items: center; gap: 6px; }
-  .sw { display: inline-block; width: 22px; height: 13px; border-radius: 3px; }
-  .arrow-note { color: #475569; }
-
-  /* ===== 层带通用 ===== */
-  .band { border-bottom: 2px solid #0f172a; }
-  .band-head { display: flex; align-items: baseline; gap: 16px; padding: 12px 36px 10px; color: #fff; }
-  .band-head .lv { font-size: 22px; font-weight: bold; white-space: nowrap; }
-  .band-head .duty { font-size: 14px; opacity: .92; }
-  .band-body { padding: 16px 36px 20px; }
-  .grid { display: grid; gap: 14px; }
-
-  .dep { text-align: center; font-size: 15px; color: #64748b; background: #f8fafc; padding: 6px 0; letter-spacing: 6px; border-bottom: 2px solid #0f172a; }
-
-  /* ===== 实体框 ===== */
-  .ent { background: #fff; border: 1.5px solid #cbd5e1; border-left-width: 7px; padding: 10px 12px; }
-  .ent h4 { font-size: 17px; color: #0f172a; margin-bottom: 6px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .ent h4 code { font-size: 13px; color: #64748b; font-weight: normal; }
-  .attrs { font-size: 13.5px; line-height: 1.75; color: #334155; }
-  .attrs code { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 3px; padding: 0 4px; font-size: 12px; color: #0f172a; }
-  .note { font-size: 12.5px; color: #64748b; margin-top: 6px; border-top: 1px dashed #e2e8f0; padding-top: 5px; }
-
-  /* ===== 状态机长廊 ===== */
-  .sm-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1.5px solid #e2e8f0; border-left: 7px solid #6d28d9; background: #fdfdff; margin-bottom: 8px; }
-  .sm-id { font-weight: bold; font-size: 15px; color: #6d28d9; white-space: nowrap; min-width: 148px; }
-  .st { background: #ede9fe; border: 1.5px solid #8b5cf6; color: #4c1d95; border-radius: 14px; padding: 2px 12px; font-size: 13.5px; white-space: nowrap; }
-  .tr { font-size: 12.5px; color: #7c3aed; white-space: nowrap; }
-  .tr::before { content: "─▶ "; }
-  .ex { font-size: 12.5px; color: #b91c1c; margin-left: auto; padding-left: 14px; border-left: 2px dashed #fca5a5; white-space: nowrap; }
-
-  /* ===== 事件全景 ===== */
-  .sec-group { margin-bottom: 14px; }
-  .sec-title { font-size: 15px; font-weight: bold; margin-bottom: 8px; color: #0f172a; border-left: 7px solid #999; padding-left: 8px; }
-  .evts { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px; }
-  .evt { border: 1.5px solid #cbd5e1; border-left-width: 7px; padding: 7px 10px; font-size: 13px; background: #fff; }
-  .evt .nm { font-weight: bold; font-size: 13.5px; }
-  .evt .nm code { color: #475569; font-weight: normal; font-size: 12px; }
-  .tag { display: inline-block; font-size: 11px; border-radius: 3px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
-  .tag-det { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-  .tag-gen { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
-  .evt .desc { color: #64748b; margin-top: 2px; font-size: 12.5px; }
-
-  /* ===== CLI / 文件 / 环境芯片 ===== */
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-  .chip { border: 1.5px solid #94a3b8; border-radius: 6px; padding: 7px 12px; font-size: 13.5px; background: #fff; color: #1e293b; }
-  .chip b { font-size: 14px; }
-  .chip code { font-size: 12.5px; color: #475569; }
-  .chip .sub { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
-
-  /* ===== 不变量 ===== */
-  .inv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .inv-card { border: 1.5px solid #0f172a; padding: 10px 12px; background: #fffbeb; font-size: 13.5px; }
-  .inv-card b { display: block; font-size: 14.5px; margin-bottom: 4px; color: #92400e; }
-
-  .foot { padding: 14px 36px; font-size: 13px; color: #64748b; background: #f1f5f9; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #e2e8f0; font-family: "Microsoft YaHei", sans-serif; }
+  #cv { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  #cv.drag { cursor: grabbing; }
+  #bar { position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,.92); border: 1px solid #94a3b8; border-radius: 8px; padding: 5px 8px; font-size: 12.5px; color: #475569; box-shadow: 0 2px 8px rgba(15,23,42,.15); z-index: 5; }
+  #bar button { border: 1px solid #64748b; background: #fff; color: #1e293b; border-radius: 6px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+  #bar button:hover { background: #f1f5f9; }
 </style>
 </head>
 <body>
-<div class="poster">
-
-  <!-- ═══════════ 标题 ═══════════ -->
-  <div class="masthead">
-    <h1>领域模型一张图<small>实体 · 状态机 · 事件 · 协议 · 外部接口 —— 架构协议层抽象</small></h1>
-    <div class="meta">
-      <span>日期 <b>2026-11-26</b></span>
-      <span>性质 <b>盘点草案（供过目后定正本形态）</b></span>
-      <span>口径 <b>协议层抽象，不含代码实现细节；字段与词表经运行时实测核对（29 词条）</b></span>
-      <span>阅读 <b>浏览器缩放至 25%~33% 看全景，100% 看细节</b></span>
-    </div>
-  </div>
-
-  <!-- ═══════════ 图例 ═══════════ -->
-  <div class="legend">
-    <span class="lg"><span class="sw" style="background:#334155"></span>会话与运行身份</span>
-    <span class="lg"><span class="sw" style="background:#64748b"></span>外部接口</span>
-    <span class="lg"><span class="sw" style="background:#7c3aed"></span>执行</span>
-    <span class="lg"><span class="sw" style="background:#b91c1c"></span>治理</span>
-    <span class="lg"><span class="sw" style="background:#0e7490"></span>上下文</span>
-    <span class="lg"><span class="sw" style="background:#15803d"></span>版本化</span>
-    <span class="lg"><span class="sw" style="background:#a16207"></span>基础设施</span>
-    <span class="lg"><span class="sw" style="background:#1d4ed8"></span>协议核心</span>
-    <span class="lg arrow-note">─▶ 状态转移／流转方向　｜　</span>
-    <span class="lg"><span class="tag tag-det">确</span>=确定型事件　<span class="tag tag-gen">生</span>=生成型事件　｜　号段：0xxx 路由 / 1xxx 压缩 / 2xxx 警告阻断 / 3xxx 审计 / 4xxx 运行时 / 9xxx 用户自定义</span>
-  </div>
-
-  <!-- ═══════════ 会话与运行身份 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#334155">
-      <span class="lv">会话与运行身份</span>
-      <span class="duty">一次运行的身份四元：谁在写、属于哪次会话、运行在哪个治理单元与批次内——所有事件落盘均携带此身份</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: 1.5fr 1fr 1fr 1fr;">
-        <div class="ent" style="border-left-color:#334155">
-          <h4>会话上下文 <code>SessionContext</code></h4>
-          <div class="attrs">会话标识 <code>session_id</code> ｜ 写者 <code>writer_id</code> ｜ 所属治理单元 <code>unit_id</code> ｜ 所属批次 <code>batch_id</code> ｜ 治理滑轨档位 <code>slider</code></div>
-          <div class="note">进程内身份；写者唯一（单写者假设）；滑轨档位为治理强度参数位</div>
-        </div>
-        <div class="ent" style="border-left-color:#334155">
-          <h4>治理单元 <code>Unit</code></h4>
-          <div class="attrs">身份=单元标识（事件载荷）；开启 4003 → 关闭 4004</div>
-          <div class="note">语义工作的治理容器（状态机 S3）</div>
-        </div>
-        <div class="ent" style="border-left-color:#334155">
-          <h4>批次 <code>Batch</code></h4>
-          <div class="attrs">身份=批次标识（事件载荷）；开启 4005 → 关闭 4006</div>
-          <div class="note">单元内的执行分批（状态机 S4）</div>
-        </div>
-        <div class="ent" style="border-left-color:#334155">
-          <h4>写者 <code>Writer</code></h4>
-          <div class="attrs">写者标识 ／ 分片路径 ／ 权限域</div>
-          <div class="note">每写者一个事件分片；注册约束：标识禁下划线前缀，审计分片（<code>_audit</code>）保留专用</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L0 协议核心 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#1d4ed8">
-      <span class="lv">L0 协议核心</span>
-      <span class="duty">全系统唯一词汇表：事件、引用、决策、回执、视图、时钟、注册表——一切层的语言都从这里定义</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: 1.7fr 1.7fr 1.2fr;">
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>事件（确定型）<code>Event · 17 属性</code></h4>
-          <div class="attrs">
-            架构版本 <code>schema_version</code> ｜ 事件类型 <code>event_type</code> ｜ 混合逻辑时钟 <code>hlc</code> ｜ 序号 <code>seq</code> ｜ 写者 <code>writer_id</code> ｜ 全局唯一标识 <code>uuid_v7</code> ｜ 意图 <code>intent</code> ｜ 决策 <code>decision</code> ｜ 前哈希 <code>prev_hash</code> ｜ 因果父 <code>causal_parent_hlc</code> ｜ 审批引用 <code>approval_ref</code> ｜ 输出种类 <code>output_kind</code> ｜ 调用标识 <code>call_id</code> ｜ 载荷 <code>payload</code> ｜ 输出哈希 <code>output_hash</code> ｜ 理由码 <code>reason_code</code> ｜ 决策来源 <code>decision_source</code>
-          </div>
-          <div class="note">唯一标识定身份；前哈希链成串；类型必属注册表；未落盘形态为事件草案 <code>EventDraft</code>（时钟／序号／前哈希由写入服务落盘时补齐）</div>
-        </div>
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>生成型事件 <code>GeneratedEvent · 17 + 4</code></h4>
-          <div class="attrs">
-            继承确定型全部属性，另必带：<br>
-            输入哈希 <code>input_hash</code> ｜ 模型 <code>model</code> ｜ 提示词版本 <code>prompt_version</code> ｜ 思考引用 <code>thinking_ref</code>
-          </div>
-          <div class="note">一切模型产出必可溯源：输入哈希对视图全文，输出哈希转必填——生成不可抵赖</div>
-        </div>
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>事件类型注册表 <code>registry · 29 词条</code></h4>
-          <div class="attrs">号 <code>code</code> ｜ 名称 <code>name</code> ｜ 种类 <code>kind</code>（确定型｜生成型）｜ 描述 <code>description</code></div>
-          <div class="note">封闭词表纪律：新类型先登记再使用；文档只登记名字，语义细节以注册表为准；调用标识必填三类：tool_call / tool_result / handoff</div>
-        </div>
-      </div>
-      <div class="grid" style="grid-template-columns: repeat(4, 1fr); margin-top: 14px;">
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>引用族 <code>Refs</code></h4>
-          <div class="attrs">
-            内容引用 <code>ContentRef</code>：内容哈希 ｜ 种类（文本｜二进制）｜ 媒体类型<br>
-            审批引用 <code>ApprovalRef</code>：所需标识 ｜ 已批标识<br>
-            外部引用 <code>ExternalRef</code>：种类 ｜ 值（待细化）<br>
-            锚点 <code>Anchor</code>：序号 ｜ 唯一标识 ｜ 备注
-          </div>
-        </div>
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>决策 <code>Decision</code></h4>
-          <div class="attrs">结果 <code>result</code>（允许｜拒绝｜需审批）｜ 理由码 <code>reason_code</code> ｜ 决策来源 <code>decision_source</code> ｜ 备注 <code>notes</code></div>
-          <div class="note">策略判定统一形状；拒绝即异常上抛（fail-closed）</div>
-        </div>
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>回执 <code>Receipt</code></h4>
-          <div class="attrs">受影响事件 ｜ 决策列表 ｜ 单元开关 ｜ 累计计数 ｜ 下次提交提示</div>
-          <div class="note">写入服务对外的统一回执形状</div>
-        </div>
-        <div class="ent" style="border-left-color:#1d4ed8">
-          <h4>视图与时序 <code>ViewObject · HLC · OrderKey</code></h4>
-          <div class="attrs">
-            视图：内容引用列表 ｜ 工具哈希 ｜ 模型参数 ｜ 提示词哈希 ｜ 装配策略版本<br>
-            混合逻辑时钟：墙钟毫秒 ｜ 逻辑计数（推进／观察）<br>
-            全序键：墙钟 ｜ 逻辑 ｜ 写者 ｜ 序号
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L1 基础设施 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#a16207">
-      <span class="lv">L1 基础设施</span>
-      <span class="duty">存储与时序底座：一切落盘只经此处，一切时钟只从此取</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: repeat(3, 1fr);">
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>事件存储 <code>EventStore</code></h4>
-          <div class="attrs">按写者分片的追加式行流：<code>events/&lt;写者&gt;.jsonl</code></div>
-          <div class="note">分片内唯一标识去重 ＋ 序号严格 +1 双拦截；行级合并策略 union（<code>.gitattributes</code>）</div>
-        </div>
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>内容存储 <code>ContentStore</code></h4>
-          <div class="attrs">内容寻址对象库：<code>objects/&lt;哈希&gt;</code>（哈希即地址）</div>
-          <div class="note">写入天然去重；读取按内容引用解出</div>
-        </div>
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>视图存储 <code>ViewStore</code></h4>
-          <div class="attrs">视图文件库：<code>views/</code></div>
-          <div class="note">装配产物持久化，输入哈希所指全文</div>
-        </div>
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>混合逻辑时钟 <code>Clock</code></h4>
-          <div class="attrs">推进 <code>advance</code> ／ 观察 <code>observe</code>（观察父时钟收敛）</div>
-          <div class="note">全系统时序唯一来源，单调不可回拨</div>
-        </div>
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>脱敏器 <code>Redactor</code></h4>
-          <div class="attrs">规则文件 <code>rules/redaction-rules.json</code> ＋ 路径白名单（大小写敏感匹配）</div>
-          <div class="note">落盘前对载荷全文脱敏，白名单路径放行</div>
-        </div>
-        <div class="ent" style="border-left-color:#a16207">
-          <h4>写者注册 <code>WriterRegistry</code></h4>
-          <div class="attrs">写者规范（写者标识 ／ 分片路径 ／ 权限域）</div>
-          <div class="note">拒绝下划线前缀注册；审计分片保留专用——审计与业务分片物理隔离</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L2 版本化 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#15803d">
-      <span class="lv">L2 版本化</span>
-      <span class="duty">事件流的完整性守卫：写入定链、提交定界、重放对账、查询门面</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: repeat(4, 1fr);">
-        <div class="ent" style="border-left-color:#15803d">
-          <h4>事件写入服务 <code>EventWriteService</code></h4>
-          <div class="attrs">事件草案 → 策略校验 → 脱敏 → 定链（时钟／序号／前哈希）→ 落盘 → 回执</div>
-          <div class="note">唯一内容写入口（内容／视图落盘皆经此）；策略拒绝即异常上抛，零半截落盘</div>
-        </div>
-        <div class="ent" style="border-left-color:#15803d">
-          <h4>提交服务 <code>CommitService</code></h4>
-          <div class="attrs">语义边界提交——四臂校验（无新事件／无锚点／锚点失效／已重放）fail-closed</div>
-          <div class="note">通过则提交尾注五键：<code>Event-Seq / Event-Uuid / Event-Writer / Event-Note / X-Note</code>；锚点=(序号, 唯一标识)</div>
-        </div>
-        <div class="ent" style="border-left-color:#15803d">
-          <h4>重放服务 <code>ReplayService</code></h4>
-          <div class="attrs">复刻校验 → 发现清单：重复 3004 ／ 标识冲突 3005 ／ 链断裂 ／ 撕裂尾 4007</div>
-          <div class="note">发现走人工裁决再回填（状态机 S9）；撕裂尾截断续写（S5）</div>
-        </div>
-        <div class="ent" style="border-left-color:#15803d">
-          <h4>查询服务 <code>QueryService</code></h4>
-          <div class="attrs">按类型排除查询等读取门面（如装配候选=排除审计类型）</div>
-          <div class="note">读取侧统一入口，杜绝各处自拼过滤条件</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L3 上下文 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#0e7490">
-      <span class="lv">L3 上下文</span>
-      <span class="duty">把事件流装进模型视野：预算内选材、视图定型、输入哈希锚定</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: 1.6fr 1fr 1fr 1fr;">
-        <div class="ent" style="border-left-color:#0e7490">
-          <h4>装配服务 <code>AssembleService</code></h4>
-          <div class="attrs">预算内选事件 → 装配结果 <code>AssembleResult</code>：视图 ｜ 输入哈希 ｜ 选中清单 ｜ 估算字符</div>
-          <div class="note">装配决策落盘为 <code>assemble_select</code>(2)；候选来自查询服务（排除审计类型）</div>
-        </div>
-        <div class="ent" style="border-left-color:#0e7490">
-          <h4>视图构建器 <code>ViewBuilder</code></h4>
-          <div class="attrs">事件流 → 视图五属性（引用列表／工具哈希／模型参数／提示词哈希／装配策略版本）</div>
-        </div>
-        <div class="ent" style="border-left-color:#0e7490">
-          <h4>令牌估算器 <code>TokenEstimator</code></h4>
-          <div class="attrs">预算尺：估算装配字符量</div>
-        </div>
-        <div class="ent" style="border-left-color:#0e7490">
-          <h4>引用账本 <code>ReferenceLedger</code></h4>
-          <div class="attrs">引用登记协议位（空实现占位）</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L4 治理 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#b91c1c">
-      <span class="lv">L4 治理</span>
-      <span class="duty">判定与审批：每个事件草案过策略执行点，拒绝必审计，审批成链可核验</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: repeat(4, 1fr);">
-        <div class="ent" style="border-left-color:#b91c1c">
-          <h4>策略决策点 <code>PDP</code></h4>
-          <div class="attrs">判定(行为者, 动作, 资源, 视图引用) → 决策</div>
-          <div class="note">规则策略：规则文件加载即校验、默认拒绝；分类策略：分类失败即降级（fail-closed）</div>
-        </div>
-        <div class="ent" style="border-left-color:#b91c1c">
-          <h4>策略执行点 <code>PEP</code></h4>
-          <div class="attrs">事件草案检查 ＋ 审批引用核验（所需标识存在且匹配，否则拒）＋ 拒绝落审计 3001</div>
-          <div class="note">零审计拒绝不存在：审计汇未绑定时一切拒绝路径即运行时错误</div>
-        </div>
-        <div class="ent" style="border-left-color:#b91c1c">
-          <h4>审批存储 <code>ApprovalStore</code></h4>
-          <div class="attrs">审批记录 <code>ApprovalRecord</code>：所需标识 ｜ 会话 ｜ 行为者 ｜ 资源 ｜ 创建时刻</div>
-          <div class="note">事件流侧成链：3002 申请 → 3003 批准／3001 否决 → 原操作携审批引用重提交（状态机 S1）</div>
-        </div>
-        <div class="ent" style="border-left-color:#b91c1c">
-          <h4>真值表引擎 <code>TruthTable</code></h4>
-          <div class="attrs">怀疑 × 分歧 → 警告（未验证 2001／分歧 2002）｜ 阻断 2004 查表</div>
-          <div class="note">警告与阻断的判定规则表；分歧观察 2003、用户覆盖 2005 为旁路词位</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L5 执行 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#7c3aed">
-      <span class="lv">L5 执行</span>
-      <span class="duty">回合循环：装配 → 模型 → 工具循环 → 判断；拒绝熔断，产出必为生成型事件</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: 1.6fr 1.3fr 1.3fr 1.3fr;">
-        <div class="ent" style="border-left-color:#7c3aed">
-          <h4>回合循环 <code>AgentLoop</code></h4>
-          <div class="attrs">回合产出 <code>TurnOutcome</code>：判断标识 ｜ 工具轮数 ｜ 拒绝计数</div>
-          <div class="note">工具循环 ≤8 轮；拒绝计数达阈值（实例级）即熔断 <code>LoopFused</code>——连续被拒的循环不许空转</div>
-        </div>
-        <div class="ent" style="border-left-color:#7c3aed">
-          <h4>模型端口 <code>ModelPort</code></h4>
-          <div class="attrs">视图 → 生成型事件草案（输入哈希 ｜ 模型 ｜ 提示词版本必带）</div>
-          <div class="note">双适配：API 适配（响应解析 fail-closed，不产半截草案）／人工适配</div>
-        </div>
-        <div class="ent" style="border-left-color:#7c3aed">
-          <h4>工具分发 <code>ToolDispatcher</code></h4>
-          <div class="attrs">调用 4008（调用标识=自身唯一标识）→ 结果 4009 配对落盘</div>
-          <div class="note">调用标识配对纪律（状态机 S2）；孤儿结果落 2006 警告</div>
-        </div>
-        <div class="ent" style="border-left-color:#7c3aed">
-          <h4>委派协议 <code>handoff → worker_report</code></h4>
-          <div class="attrs">委派 4010（调用标识指向某次工具调用）→ 工作者汇报 4011 配对</div>
-          <div class="note">子代理内核：回合内检查点（不跨语义边界）；委派生命周期词位在册</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dep">▼</div>
-
-  <!-- ═══════════ L6 外部接口 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#64748b">
-      <span class="lv">L6 外部接口</span>
-      <span class="duty">人与系统的边界：命令行、子进程协议、文件格式、环境变量</span>
-    </div>
-    <div class="band-body">
-      <div class="grid" style="grid-template-columns: 1fr;">
-        <div>
-          <div style="font-size:14px; font-weight:bold; margin-bottom:8px;">命令行八命令</div>
-          <div class="chips">
-            <span class="chip"><b>初始化</b> <code>init</code></span>
-            <span class="chip"><b>重放</b> <code>replay</code></span>
-            <span class="chip"><b>状态</b> <code>status</code></span>
-            <span class="chip"><b>追加</b> <code>append</code><span class="sub">人工事件白名单五类：单元开关／批次开关／用户覆盖</span></span>
-            <span class="chip"><b>装配</b> <code>assemble</code><span class="sub">手动装配，决策落 assemble_select</span></span>
-            <span class="chip"><b>运行回合</b> <code>run</code><span class="sub">凭据三入口互斥：凭据文件／密钥参数／环境变量，恰传其一</span></span>
-            <span class="chip"><b>语义提交</b> <code>commit</code><span class="sub">尾注锚点（序号，唯一标识）</span></span>
-            <span class="chip"><b>批准</b> <code>approve</code></span>
-          </div>
-        </div>
-        <div style="margin-top:14px;">
-          <div style="font-size:14px; font-weight:bold; margin-bottom:8px;">子进程协议 ／ 文件格式 ／ 环境变量</div>
-          <div class="chips">
-            <span class="chip"><b>出网代理协议</b><span class="sub">配置入 → 就绪文件｛端口， 进程号｝原子写 → 出网审计行｛时刻， 主机， 状态， 字节， 拒绝｝</span></span>
-            <span class="chip"><b>工作者请求协议</b><span class="sub">标准输入 JSON ＋ 退出码（委派运行时的进程间契约）</span></span>
-            <span class="chip"><b>事件分片</b> <code>events/&lt;写者&gt;.jsonl</code><span class="sub">行级合并 union</span></span>
-            <span class="chip"><b>对象库</b> <code>objects/&lt;哈希&gt;</code></span>
-            <span class="chip"><b>视图库</b> <code>views/</code></span>
-            <span class="chip"><b>凭据文件</b> <code>credentials.json</code></span>
-            <span class="chip"><b>策略文件</b> <code>permissions.json</code><span class="sub">加载即校验，默认拒绝必须显式</span></span>
-            <span class="chip"><b>脱敏规则</b> <code>redaction-rules.json</code></span>
-            <span class="chip"><b>出网审计</b> <code>egress.jsonl</code></span>
-            <span class="chip"><b>环境变量</b> <code>BAILU_API_KEY</code></span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ═══════════ 状态机长廊 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#6d28d9">
-      <span class="lv">状态机长廊（十台）</span>
-      <span class="duty">此前全部隐式散在控制流里，此处一并显式化：状态 ─▶ 转移（触发事件）── ｜ 异常处置</span>
-    </div>
-    <div class="band-body">
-      <div class="sm-row"><span class="sm-id">S1 审批流</span>
-        <span class="st">无</span><span class="tr">策略判定“需审批”， 落 3002</span>
-        <span class="st">已申请</span><span class="tr">批准 3003 ｜ 否决→拒绝审计 3001</span>
-        <span class="st">已批／已否</span><span class="tr">原操作携审批引用重提交</span>
-        <span class="st">已消费</span>
-        <span class="ex">审批引用无效即拒；缺口检测兜底（已批无消费 → 缺口清单）</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S2 调用配对</span>
-        <span class="st">发起（tool_call·调用标识=自身唯一标识）</span><span class="tr">tool_result</span>
-        <span class="st">配对完成</span>
-        <span class="ex">孤儿结果 → 警告 2006；调用标识必填三类：tool_call／tool_result／handoff</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S3 治理单元</span>
-        <span class="st">开启 4003</span><span class="tr">人工事件路径</span>
-        <span class="st">关闭 4004</span>
-        <span class="ex">宽松：无唯一性约束（登记在案）</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S4 批次</span>
-        <span class="st">开启 4005</span><span class="tr">人工事件路径</span>
-        <span class="st">关闭 4006</span>
-        <span class="ex">同 S3</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S5 会话恢复</span>
-        <span class="st">启动</span><span class="tr">校验失败行截断 ＋ 4007 留痕</span>
-        <span class="st">续写</span>
-        <span class="ex">撕裂尾 fail-closed：丢弃半行并留事件痕，不许带病续写</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S6 提交锚点</span>
-        <span class="st">无锚点</span><span class="tr">四臂校验通过</span>
-        <span class="st">锚点（序号， 唯一标识）</span><span class="tr">语义提交 ＋ 尾注五键</span>
-        <span class="st">推进</span>
-        <span class="ex">任一臂失效 → 3006 拒绝审计（无新事件／无锚点／锚点失效／已重放）</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S7 回合循环</span>
-        <span class="st">装配</span><span class="tr">模型端口</span>
-        <span class="st">模型</span><span class="tr">工具分发 ≤8 轮</span>
-        <span class="st">工具循环</span><span class="tr">判断落盘</span>
-        <span class="st">判断</span>
-        <span class="ex">拒绝计数达阈值（实例级）→ 熔断，连续被拒的循环不许空转</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S8 出网监管</span>
-        <span class="st">已停止</span><span class="tr">启动 ＋ 就绪文件原子写</span>
-        <span class="st">运行中</span><span class="tr">崩溃</span>
-        <span class="st">已死</span><span class="tr">重启</span>
-        <span class="st">运行中</span>
-        <span class="ex">重启必落 4001 审计（调用侧落盘，不依赖代理自身存活）</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S9 重放裁决</span>
-        <span class="st">发现（3004 重复／3005 标识冲突／4007 撕裂尾）</span><span class="tr">人工裁决</span>
-        <span class="st">裁决中</span><span class="tr">审批流回填</span>
-        <span class="st">已回填</span>
-        <span class="ex">发现清单出审计事件；回填走审批链，不许直改盘上历史</span>
-      </div>
-      <div class="sm-row"><span class="sm-id">S10 凭据生命周期</span>
-        <span class="st">密钥</span><span class="tr">临时文件</span>
-        <span class="st">就绪</span><span class="tr">关闭</span>
-        <span class="st">已删除</span>
-        <span class="ex">异常路径亦清理（不留残文件）</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- ═══════════ 事件全景 ═══════════ -->
-  <div class="band">
-    <div class="band-head" style="background:#0f172a">
-      <span class="lv">事件全景（注册表 29 词条，按号段）</span>
-      <span class="duty">封闭词表：先登记再使用——号段即语义域</span>
-    </div>
-    <div class="band-body">
-      <div class="sec-group">
-        <div class="sec-title" style="border-color:#0891b2">0xxx 路由</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#0891b2"><span class="nm">1 常规路由 <code>route_decision</code></span><span class="tag tag-det">确</span><div class="desc">路由决策词位</div></div>
-          <div class="evt" style="border-left-color:#0891b2"><span class="nm">2 装配选择落盘 <code>assemble_select</code></span><span class="tag tag-det">确</span><div class="desc">装配决策的载体</div></div>
-          <div class="evt" style="border-left-color:#0891b2"><span class="nm">3 中介判断 <code>intermediary_judgment</code></span><span class="tag tag-gen">生</span><div class="desc">对汇报的处理判断；载荷 suspect: 0｜1，每份汇报必落一条</div></div>
-        </div>
-      </div>
-      <div class="sec-group">
-        <div class="sec-title" style="border-color:#2563eb">1xxx 压缩</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#2563eb"><span class="nm">1001 压缩申请 <code>compression_requested</code></span><span class="tag tag-det">确</span><div class="desc">压缩流程入口</div></div>
-          <div class="evt" style="border-left-color:#2563eb"><span class="nm">1002 压缩摘要 <code>compression_summary</code></span><span class="tag tag-gen">生</span><div class="desc">压缩产出</div></div>
-          <div class="evt" style="border-left-color:#2563eb"><span class="nm">1003 基线题组 <code>probe_questions</code></span><span class="tag tag-gen">生</span><div class="desc">基线探针题组</div></div>
-        </div>
-      </div>
-      <div class="sec-group">
-        <div class="sec-title" style="border-color:#d97706">2xxx 警告与阻断</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2001 未验证警告 <code>warning_unverified</code></span><span class="tag tag-det">确</span><div class="desc">真值表：未验证产出</div></div>
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2002 分歧警告 <code>warning_dissent</code></span><span class="tag tag-det">确</span><div class="desc">真值表：分歧产出</div></div>
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2003 分歧观察 <code>dissent_observed</code></span><span class="tag tag-det">确</span><div class="desc">分歧旁路观察</div></div>
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2004 阻断触发 <code>blocking_triggered</code></span><span class="tag tag-det">确</span><div class="desc">真值表：阻断产出</div></div>
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2005 用户覆盖 <code>user_override</code></span><span class="tag tag-det">确</span><div class="desc">人工越过警告／阻断</div></div>
-          <div class="evt" style="border-left-color:#d97706"><span class="nm">2006 孤儿结果警告 <code>warning_orphan_result</code></span><span class="tag tag-det">确</span><div class="desc">无配对调用的结果</div></div>
-        </div>
-      </div>
-      <div class="sec-group">
-        <div class="sec-title" style="border-color:#dc2626">3xxx 审计</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3001 策略拒绝 <code>pep_denied</code></span><span class="tag tag-det">确</span><div class="desc">策略执行点拒绝审计</div></div>
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3002 需审批 <code>approval_required</code></span><span class="tag tag-det">确</span><div class="desc">审批链起点</div></div>
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3003 已批准 <code>approval_granted</code></span><span class="tag tag-det">确</span><div class="desc">审批链批准</div></div>
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3004 重复检测 <code>duplicate_detected</code></span><span class="tag tag-det">确</span><div class="desc">重放发现：重复</div></div>
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3005 标识冲突 <code>id_conflict</code></span><span class="tag tag-det">确</span><div class="desc">重放发现：标识冲突</div></div>
-          <div class="evt" style="border-left-color:#dc2626"><span class="nm">3006 提交拒绝 <code>commit_rejected</code></span><span class="tag tag-det">确</span><div class="desc">提交四臂任一失效</div></div>
-        </div>
-      </div>
-      <div class="sec-group">
-        <div class="sec-title" style="border-color:#16a34a">4xxx 运行时</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4001 出网重启 <code>egress_restarted</code></span><span class="tag tag-det">确</span><div class="desc">代理死亡重启审计</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4002 快照丢弃 <code>snapshot_discarded</code></span><span class="tag tag-det">确</span><div class="desc">快照降级词位</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4003 单元开启 <code>unit_opened</code></span><span class="tag tag-det">确</span><div class="desc">治理单元开</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4004 单元关闭 <code>unit_closed</code></span><span class="tag tag-det">确</span><div class="desc">治理单元闭</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4005 批次开启 <code>batch_started</code></span><span class="tag tag-det">确</span><div class="desc">批次开</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4006 批次关闭 <code>batch_closed</code></span><span class="tag tag-det">确</span><div class="desc">批次闭</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4007 撕裂尾恢复 <code>torn_tail_recovered</code></span><span class="tag tag-det">确</span><div class="desc">会话启动截断留痕</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4008 工具调用 <code>tool_call</code></span><span class="tag tag-gen">生</span><div class="desc">调用标识=自身唯一标识</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4009 工具结果 <code>tool_result</code></span><span class="tag tag-det">确</span><div class="desc">与调用配对</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4010 委派 <code>handoff</code></span><span class="tag tag-det">确</span><div class="desc">调用标识指向某次工具调用</div></div>
-          <div class="evt" style="border-left-color:#16a34a"><span class="nm">4011 工作者汇报 <code>worker_report</code></span><span class="tag tag-gen">生</span><div class="desc">与委派配对</div></div>
-        </div>
-      </div>
-      <div class="sec-group" style="margin-bottom:0;">
-        <div class="sec-title" style="border-color:#94a3b8">9xxx 用户自定义</div>
-        <div class="evts">
-          <div class="evt" style="border-left-color:#94a3b8"><span class="nm">号段预留</span><div class="desc">用户自定义语义域（注册表号段定义在册，暂无词条）</div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ═══════════ 全局不变量 ═══════════ -->
-  <div class="band" style="border-bottom:none;">
-    <div class="band-head" style="background:#92400e">
-      <span class="lv">全局不变量与纪律</span>
-      <span class="duty">违反任何一条即属架构破坏，不是 bug 是失守</span>
-    </div>
-    <div class="band-body">
-      <div class="inv">
-        <div class="inv-card"><b>封闭词表纪律</b>新事件类型先登记再使用；文档只登记名字，语义细节以注册表为准</div>
-        <div class="inv-card"><b>唯一内容写入口</b>内容对象与视图只经事件写入服务落盘，别处不许直写</div>
-        <div class="inv-card"><b>链式完整性</b>前哈希按原始行计算；全序键四元（墙钟·逻辑·写者·序号）定全局次序</div>
-        <div class="inv-card"><b>生成必可溯源</b>生成型事件必带输入哈希／模型／提示词版本；解析失败不产半截草案</div>
-        <div class="inv-card"><b>零审计拒绝不存在</b>审计汇未绑定时，一切拒绝路径即运行时错误</div>
-        <div class="inv-card"><b>fail-closed 默认</b>策略默认拒绝且必须显式；撕裂尾丢弃留痕；分类失败即降级</div>
-        <div class="inv-card"><b>调用标识配对</b>tool_call／tool_result／handoff 三类必带调用标识；孤儿结果落 2006</div>
-        <div class="inv-card"><b>行级合并 union</b>事件分片 <code>.jsonl</code> 合并取两侧行并集，不取冲突侧</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="foot">
-    领域模型一张图 · 架构协议层抽象 · 2026-11-26 ｜ 代码对账底册（字段级实测）：同目录《领域模型全量盘点-2026-11-26.md》｜ 本图为盘点草案，正本落点与迁移路径待拍板
-  </div>
+<div id="bar">
+  <span>滚轮缩放 · 拖拽平移 · 双击适应宽度</span>
+  <button onclick="fitWidth()">适应宽度</button>
+  <button onclick="fitAll()">全图</button>
+  <button onclick="resetView()">1:1</button>
 </div>
+<canvas id="cv"></canvas>
+<script>
+"use strict";
+
+/* ================= 世界尺寸 ================= */
+const W = 2400, H = 4790;
+
+/* ================= 调色 ================= */
+const C = {
+  ext: "#64748b", run: "#7c3aed", gov: "#b91c1c", ctx: "#0e7490",
+  ver: "#15803d", sub: "#a16207", pro: "#1d4ed8", ses: "#334155", sm: "#6d28d9",
+  g0: "#0891b2", g1: "#2563eb", g2: "#d97706", g3: "#dc2626", g4: "#16a34a", g9: "#94a3b8",
+  ink: "#0f172a", gray: "#64748b", line: "#334155", red: "#b91c1c",
+};
+
+/* ================= 一 · 主数据流：节点 ================= */
+/* t=标题 s=副行 c=层色 w=宽 */
+const NODES = {
+  n_cli:     { x: 170,  y: 250,  w: 190, c: C.ext, t: "命令行 CLI", s: ["八命令 · 人机边界"] },
+  n_env:     { x: 450,  y: 250,  w: 200, c: C.ext, t: "环境变量", s: ["BAILU_API_KEY · 凭据第三入口"] },
+  n_proxy:   { x: 1960, y: 250,  w: 200, c: C.ext, t: "出网代理进程", s: ["配置→就绪文件→审计行"] },
+  n_api:     { x: 2230, y: 250,  w: 130, c: C.ext, t: "外部模型 API", s: [] },
+  n_session: { x: 430,  y: 390,  w: 200, c: C.ses, t: "会话上下文", s: ["会话·写者·单元·批次·滑轨"] },
+  n_loop:    { x: 730,  y: 560,  w: 200, c: C.run, t: "回合循环", s: ["装配→模型→工具→判断", "拒绝熔断 · 工具轮≤8"] },
+  n_model:   { x: 1030, y: 560,  w: 200, c: C.run, t: "模型端口", s: ["视图→生成草案", "双适配 · fail-closed 解析"] },
+  n_tool:    { x: 1330, y: 560,  w: 200, c: C.run, t: "工具分发", s: ["调用→结果 配对落盘"] },
+  n_handoff: { x: 1630, y: 560,  w: 200, c: C.run, t: "委派协议", s: ["handoff→worker_report 配对"] },
+  n_asm:     { x: 170,  y: 840,  w: 190, c: C.ctx, t: "装配服务", s: ["预算选材 · 输入哈希"] },
+  n_te:      { x: 430,  y: 840,  w: 190, c: C.ctx, t: "令牌估算器", s: ["预算尺"] },
+  n_draft:   { x: 1030, y: 840,  w: 210, c: C.pro, t: "事件草案", s: ["未落盘形态", "落盘补时钟·序号·前哈希"] },
+  n_pep:     { x: 1330, y: 840,  w: 200, c: C.gov, t: "策略执行点", s: ["拒绝必审计 · 引用核验"] },
+  n_pdp:     { x: 1630, y: 840,  w: 200, c: C.gov, t: "策略决策点", s: ["默认拒绝 fail-closed"] },
+  n_appr:    { x: 1930, y: 840,  w: 180, c: C.gov, t: "审批存储", s: ["所需·会话·行为者·资源·时刻"] },
+  n_truth:   { x: 2210, y: 840,  w: 160, c: C.gov, t: "真值表引擎", s: ["怀疑×分歧→警告阻断"] },
+  n_ews:     { x: 1030, y: 1120, w: 250, c: C.ver, t: "事件写入服务", s: ["唯一内容写入口", "校验→脱敏→定链→落盘→回执"] },
+  n_receipt: { x: 730,  y: 1120, w: 170, c: C.pro, t: "回执", s: ["受影响·决策·计数·提交提示"] },
+  n_query:   { x: 430,  y: 1120, w: 190, c: C.ver, t: "查询服务", s: ["按类型排除 · 读取门面"] },
+  n_vb:      { x: 170,  y: 1120, w: 190, c: C.ctx, t: "视图构建器", s: ["事件流→视图"] },
+  n_decision:{ x: 1630, y: 1120, w: 180, c: C.pro, t: "决策", s: ["允许/拒绝/需审批 · 理由码"] },
+  n_event:   { x: 1030, y: 1400, w: 230, c: C.pro, t: "事件", s: ["17 属性 · 前哈希链 · uuid_v7"] },
+  n_replay:  { x: 730,  y: 1400, w: 190, c: C.ver, t: "重放服务", s: ["复刻校验 · 发现清单"] },
+  n_refs:    { x: 1330, y: 1400, w: 190, c: C.pro, t: "引用族", s: ["内容·审批·外部·锚点"] },
+  n_commit:  { x: 1630, y: 1400, w: 190, c: C.ver, t: "提交服务", s: ["四臂校验 · 尾注五键"] },
+  n_view:    { x: 430,  y: 1400, w: 170, c: C.pro, t: "视图", s: ["五属性 · 输入哈希锚"] },
+  n_clock:   { x: 280,  y: 1680, w: 160, c: C.sub, t: "时钟", s: ["HLC 推进/观察"] },
+  n_redact:  { x: 560,  y: 1680, w: 160, c: C.sub, t: "脱敏器", s: ["规则+路径白名单"] },
+  n_reg:     { x: 840,  y: 1680, w: 160, c: C.sub, t: "写者注册", s: ["分片·权限域"] },
+  n_estore:  { x: 1120, y: 1680, w: 210, c: C.sub, t: "事件存储", s: ["按写者分片追加"] },
+  n_cstore:  { x: 1410, y: 1680, w: 160, c: C.sub, t: "内容存储", s: ["哈希寻址"] },
+  n_vstore:  { x: 1690, y: 1680, w: 150, c: C.sub, t: "视图存储", s: ["视图文件库"] },
+  n_git:     { x: 1980, y: 1680, w: 170, c: C.ext, t: "Git 仓库", s: ["语义边界 · union 合并"] },
+  n_registry:{ x: 2260, y: 1680, w: 150, c: C.pro, t: "注册表", s: ["29 词条 · 封闭词表"] },
+};
+function nh(n) { return 44 + 18 * n.s.length; }
+
+/* ================= 一 · 主数据流：有向边 ================= */
+/* [源, 汇, 边标注, 虚线?, 源锚点, 汇锚点, 曲率] */
+const EDGES = [
+  ["n_cli", "n_loop", "run·启动回合", 0, "right", "top", 120],
+  ["n_cli", "n_asm", "assemble", 0, "bottom", "top", 80],
+  ["n_cli", "n_commit", "commit", 0, "right", "top", 350],
+  ["n_cli", "n_appr", "approve", 0, "right", "top", 300],
+  ["n_cli", "n_ews", "append·人工事件", 0, "bottom", "left", 200],
+  ["n_env", "n_model", "凭据", 0, "right", "top", 90],
+  ["n_loop", "n_asm", "请求装配", 0, "left", "top", 80],
+  ["n_asm", "n_loop", "装配结果·视图+输入哈希", 1, "right", "bottom", 110],
+  ["n_loop", "n_model", "invoke(输入哈希)", 0, "right", "left", 70],
+  ["n_loop", "n_tool", "工具轮", 0, "right", "left", 60],
+  ["n_loop", "n_handoff", "委派", 0, "right", "left", 70],
+  ["n_model", "n_proxy", "HTTPS 出网", 0, "right", "bottom", 140],
+  ["n_proxy", "n_api", "", 0, "right", "left", 50],
+  ["n_model", "n_draft", "产出·生成型", 0, "bottom", "top", 60],
+  ["n_tool", "n_draft", "调用/结果", 0, "bottom", "right", 100],
+  ["n_handoff", "n_draft", "委派/汇报", 0, "bottom", "right", 130],
+  ["n_draft", "n_pep", "check", 0, "right", "left", 60],
+  ["n_pep", "n_pdp", "decide", 0, "right", "left", 60],
+  ["n_pdp", "n_decision", "决策", 0, "bottom", "top", 70],
+  ["n_decision", "n_pep", "判定回传", 1, "left", "top", 110],
+  ["n_pep", "n_appr", "审批链 3002→3003", 0, "top", "left", 70],
+  ["n_appr", "n_pep", "引用核验", 1, "left", "bottom", 90],
+  ["n_pep", "n_ews", "审计汇·拒绝审计 3001", 0, "bottom", "right", 120],
+  ["n_draft", "n_ews", "append·校验通过", 0, "bottom", "top", 60],
+  ["n_truth", "n_ews", "警告/阻断 2001-2004", 0, "bottom", "right", 180],
+  ["n_ews", "n_clock", "取HLC·序号·前哈希", 0, "bottom", "right", 320],
+  ["n_ews", "n_redact", "脱敏", 0, "bottom", "right", 260],
+  ["n_ews", "n_reg", "写者校验", 0, "bottom", "left", 240],
+  ["n_ews", "n_event", "物化·定链", 0, "bottom", "top", 60],
+  ["n_ews", "n_cstore", "persist·内容唯一入口", 0, "bottom", "left", 260],
+  ["n_ews", "n_vstore", "persist·视图", 0, "bottom", "left", 300],
+  ["n_ews", "n_receipt", "返回回执", 0, "left", "right", 70],
+  ["n_registry", "n_ews", "类型校验", 0, "top", "right", 300],
+  ["n_registry", "n_event", "类型∈29词条", 1, "top", "right", 220],
+  ["n_event", "n_estore", "追加行", 0, "bottom", "top", 70],
+  ["n_event", "n_refs", "载荷携带", 1, "right", "left", 60],
+  ["n_refs", "n_cstore", "内容引用解址", 1, "bottom", "top", 70],
+  ["n_estore", "n_replay", "复刻校验", 0, "top", "bottom", 110],
+  ["n_replay", "n_ews", "发现回填 3004/3005/4007", 0, "top", "left", 120],
+  ["n_estore", "n_commit", "锚点校验", 0, "top", "bottom", 130],
+  ["n_commit", "n_git", "语义提交·尾注五键", 0, "right", "top", 80],
+  ["n_query", "n_estore", "读取", 0, "bottom", "left", 280],
+  ["n_asm", "n_query", "装配候选·排除审计", 0, "bottom", "top", 80],
+  ["n_asm", "n_ews", "落 assemble_select", 0, "bottom", "left", 200],
+  ["n_asm", "n_vb", "", 0, "bottom", "top", 60],
+  ["n_vb", "n_view", "", 0, "bottom", "top", 90],
+  ["n_te", "n_asm", "预算", 0, "left", "right", 60],
+  ["n_session", "n_ews", "身份四元", 1, "bottom", "left", 300],
+  ["n_session", "n_loop", "运行身份", 1, "right", "top", 110],
+  ["n_cli", "n_session", "建立会话", 1, "right", "top", 80],
+  ["n_vstore", "n_view", "存/取", 1, "top", "bottom", 60],
+];
+
+/* ================= 二 · 事件图 ================= */
+const EVC = [C.g0, C.g1, C.g2, C.g3, C.g4, C.g9];
+/* [号, 中文名, 英文名, 确/生, 号段组, 无生产链?] */
+const EVENTS = [
+  [1, "常规路由", "route_decision", "确", 0, 1],
+  [2, "装配选择落盘", "assemble_select", "确", 0, 0],
+  [3, "中介判断", "intermediary_judgment", "生", 0, 0],
+  [1001, "压缩申请", "compression_requested", "确", 1, 1],
+  [1002, "压缩摘要", "compression_summary", "生", 1, 1],
+  [1003, "基线题组", "probe_questions", "生", 1, 1],
+  [2001, "未验证警告", "warning_unverified", "确", 2, 0],
+  [2002, "分歧警告", "warning_dissent", "确", 2, 0],
+  [2003, "分歧观察", "dissent_observed", "确", 2, 1],
+  [2004, "阻断触发", "blocking_triggered", "确", 2, 0],
+  [2005, "用户覆盖", "user_override", "确", 2, 0],
+  [2006, "孤儿结果警告", "warning_orphan_result", "确", 2, 0],
+  [3001, "策略拒绝", "pep_denied", "确", 3, 0],
+  [3002, "需审批", "approval_required", "确", 3, 0],
+  [3003, "已批准", "approval_granted", "确", 3, 0],
+  [3004, "重复检测", "duplicate_detected", "确", 3, 0],
+  [3005, "标识冲突", "id_conflict", "确", 3, 0],
+  [3006, "提交拒绝", "commit_rejected", "确", 3, 0],
+  [4001, "出网重启", "egress_restarted", "确", 4, 0],
+  [4002, "快照丢弃", "snapshot_discarded", "确", 4, 1],
+  [4003, "单元开启", "unit_opened", "确", 4, 0],
+  [4004, "单元关闭", "unit_closed", "确", 4, 0],
+  [4005, "批次开启", "batch_started", "确", 4, 0],
+  [4006, "批次关闭", "batch_closed", "确", 4, 0],
+  [4007, "撕裂尾恢复", "torn_tail_recovered", "确", 4, 0],
+  [4008, "工具调用", "tool_call", "生", 4, 0],
+  [4009, "工具结果", "tool_result", "确", 4, 0],
+  [4010, "委派", "handoff", "确", 4, 0],
+  [4011, "工作者汇报", "worker_report", "生", 4, 0],
+];
+/* 生产者 → 事件（有向边） */
+const PRODUCERS = [
+  ["装配服务", C.ctx, [2]],
+  ["回合循环·中介", C.run, [3]],
+  ["真值表引擎", C.gov, [2001, 2002, 2004]],
+  ["调用配对守卫", C.run, [2006]],
+  ["策略执行点", C.gov, [3001, 3002]],
+  ["审批流", C.gov, [3003]],
+  ["重放服务", C.ver, [3004, 3005]],
+  ["提交服务", C.ver, [3006]],
+  ["命令行 CLI", C.ext, [2005, 4003, 4004, 4005, 4006]],
+  ["出网监管", C.ext, [4001]],
+  ["会话恢复", C.ext, [4007]],
+  ["工具分发", C.run, [4008, 4009]],
+  ["委派协议", C.run, [4010, 4011]],
+];
+/* 消费者（事件存储右侧读方） */
+const CONSUMERS = [
+  ["装配链", C.ctx, "读取·装配候选(排除审计)", 1950],
+  ["策略执行点", C.gov, "审批引用核验 3002/3003", 2130],
+  ["重放服务", C.ver, "复刻校验·全量", 2310],
+  ["提交服务", C.ver, "锚点校验", 2490],
+];
+
+/* 号段组布局：[组名, 标题y, 各行胶囊y...] */
+const GROUPS = [
+  ["0xxx 路由", 1915, [1948]],
+  ["1xxx 压缩", 2040, [2073]],
+  ["2xxx 警告与阻断", 2165, [2198, 2266]],
+  ["3xxx 审计", 2325, [2358, 2426]],
+  ["4xxx 运行时", 2485, [2518, 2586, 2654]],
+  ["9xxx 用户自定义", 2725, [2758]],
+];
+
+/* ================= 三 · 状态机群 ================= */
+/* chain: [状态名, 出边标注]；exc: 异常处置 */
+const SMS = [
+  { t: "S1 审批流", chain: [["无", "3002 需审批"], ["已申请", "3003 批·3001 否决"], ["已批·已否", "携审批引用重提交"], ["已消费", ""]], exc: "审批引用无效即拒 · 缺口检测：已批无消费→缺口清单" },
+  { t: "S2 调用配对", chain: [["发起 tool_call", "4009"], ["配对完成", ""]], exc: "孤儿结果→2006 · 调用标识必填：tool_call / tool_result / handoff" },
+  { t: "S3 治理单元", chain: [["开启 4003", "人工事件"], ["关闭 4004", ""]], exc: "命令行 append 白名单路径" },
+  { t: "S4 批次", chain: [["开启 4005", "人工事件"], ["关闭 4006", ""]], exc: "同 S3" },
+  { t: "S5 会话恢复", chain: [["启动", "截断+4007 留痕"], ["续写", ""]], exc: "撕裂尾 fail-closed：丢弃半行并留事件痕，不许带病续写" },
+  { t: "S6 提交锚点", chain: [["无锚点", "四臂校验通过"], ["锚点(序号·uuid)", "语义提交·尾注五键"], ["推进", ""]], exc: "任一臂失效→3006 拒绝审计（无新事件/无锚点/锚点失效/已重放）" },
+  { t: "S7 回合循环", chain: [["装配", "模型端口"], ["模型", "工具分发≤8轮"], ["工具循环", "判断落盘"], ["判断", ""]], exc: "拒绝计数达阈值（实例级）→熔断，连续被拒的循环不许空转" },
+  { t: "S8 出网监管", chain: [["已停止", "启动·就绪文件"], ["运行中", "崩溃"], ["已死", "重启·4001"], ["运行中", ""]], exc: "重启审计调用侧落盘，不依赖代理自身存活" },
+  { t: "S9 重放裁决", chain: [["发现 3004/3005/4007", "人工裁决"], ["裁决中", "审批流回填"], ["已回填", ""]], exc: "发现走审计事件；不许直改盘上历史" },
+  { t: "S10 凭据生命周期", chain: [["密钥", "临时文件"], ["就绪", "关闭"], ["已删除", ""]], exc: "异常路径亦清理（不留残文件）" },
+];
+
+/* ================= 画布与视图 ================= */
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+let scale = 1, ox = 20, oy = 10;
+
+function resize() {
+  cv.width = cv.clientWidth * (window.devicePixelRatio || 1);
+  cv.height = cv.clientHeight * (window.devicePixelRatio || 1);
+  draw();
+}
+function fitWidth() {
+  scale = (cv.clientWidth - 30) / W;
+  ox = 15; oy = 10; draw();
+}
+function fitAll() {
+  scale = Math.min((cv.clientWidth - 30) / W, (cv.clientHeight - 30) / H);
+  ox = (cv.clientWidth - W * scale) / 2;
+  oy = (cv.clientHeight - H * scale) / 2;
+  draw();
+}
+function resetView() { scale = 1; ox = 20; oy = 10; draw(); }
+
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * 0.0012);
+  const ns = Math.min(4, Math.max(0.05, scale * f));
+  const mx = e.offsetX, my = e.offsetY;
+  const wx = (mx - ox) / scale, wy = (my - oy) / scale;
+  scale = ns; ox = mx - wx * scale; oy = my - wy * scale;
+  draw();
+}, { passive: false });
+cv.addEventListener("dblclick", fitWidth);
+
+let dragging = false, lx = 0, ly = 0;
+cv.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!dragging) return; ox += e.clientX - lx; oy += e.clientY - ly; lx = e.clientX; ly = e.clientY; draw(); });
+cv.addEventListener("pointerup", e => { dragging = false; cv.classList.remove("drag"); });
+window.addEventListener("resize", resize);
+
+/* ================= 绘图原语 ================= */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function arrowHead(x, y, dx, dy, color) {
+  const a = Math.atan2(dy, dx);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - 11 * Math.cos(a - 0.42), y - 11 * Math.sin(a - 0.42));
+  ctx.lineTo(x - 11 * Math.cos(a + 0.42), y - 11 * Math.sin(a + 0.42));
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+}
+function bez(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [
+    u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+    u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+  ];
+}
+function haloText(txt, x, y, font, fill, align) {
+  ctx.font = font; ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(255,255,255,0.96)"; ctx.lineWidth = 4;
+  ctx.strokeText(txt, x, y);
+  ctx.fillStyle = fill; ctx.fillText(txt, x, y);
+}
+function anchor(n, side) {
+  const h = nh(n);
+  if (side === "top") return [n.x, n.y - h / 2];
+  if (side === "bottom") return [n.x, n.y + h / 2];
+  if (side === "left") return [n.x - n.w / 2, n.y];
+  return [n.x + n.w / 2, n.y];
+}
+function norm(side) {
+  return side === "top" ? [0, -1] : side === "bottom" ? [0, 1] : side === "left" ? [-1, 0] : [1, 0];
+}
+function drawNode(n) {
+  const h = nh(n), x = n.x - n.w / 2, y = n.y - h / 2;
+  rr(x, y, n.w, h, 7);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.strokeStyle = n.c; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.fillStyle = n.c;
+  ctx.fillRect(x + 1.5, y + 1.5, 6, h - 3);
+  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  ctx.fillStyle = C.ink; ctx.font = "bold 15px 'Microsoft YaHei'";
+  ctx.fillText(n.t, n.x, y + 23);
+  ctx.fillStyle = C.gray; ctx.font = "11px 'Microsoft YaHei'";
+  n.s.forEach((s, i) => ctx.fillText(s, n.x, y + 43 + 18 * i));
+}
+function drawEdge(e) {
+  const [a, b, label, dash, sa, da, cd] = e;
+  const na = NODES[a], nb = NODES[b];
+  const p0 = anchor(na, sa), p3 = anchor(nb, da);
+  const n0 = norm(sa), n3 = norm(da);
+  const p1 = [p0[0] + n0[0] * cd, p0[1] + n0[1] * cd];
+  const p2 = [p3[0] + n3[0] * cd, p3[1] + n3[1] * cd];
+  const col = dash ? "#7c3aed" : C.line;
+  ctx.beginPath(); ctx.moveTo(p0[0], p0[1]);
+  ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+  ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+  ctx.setLineDash(dash ? [7, 5] : []);
+  ctx.stroke(); ctx.setLineDash([]);
+  arrowHead(p3[0], p3[1], p3[0] - p2[0], p3[1] - p2[1], col);
+  if (label) {
+    const m = bez(p0, p1, p2, p3, 0.5);
+    haloText(label, m[0], m[1] - 8, "11px 'Microsoft YaHei'", dash ? "#6d28d9" : "#475569");
+  }
+}
+function sectionTitle(txt, y) {
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillStyle = C.ink; ctx.font = "bold 20px 'Microsoft YaHei'";
+  ctx.fillText(txt, 70, y);
+  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(70, y + 16); ctx.lineTo(W - 70, y + 16); ctx.stroke();
+}
+
+/* ================= 各分区绘制 ================= */
+function drawLegend() {
+  const items = [
+    [C.ext, "外部接口"], [C.run, "执行"], [C.gov, "治理"], [C.ctx, "上下文"],
+    [C.ver, "版本化"], [C.sub, "基础设施"], [C.pro, "协议对象"], [C.ses, "会话"], [C.sm, "状态机"],
+  ];
+  let x = 70;
+  const y = 130;
+  for (const [c, t] of items) {
+    ctx.fillStyle = c; ctx.fillRect(x, y - 8, 22, 14);
+    ctx.font = "12.5px 'Microsoft YaHei'"; ctx.fillStyle = C.ink; ctx.textAlign = "left";
+    ctx.fillText(t, x + 28, y);
+    x += 28 + ctx.measureText(t).width + 18;
+  }
+  ctx.strokeStyle = C.line; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 34, y); ctx.stroke();
+  arrowHead(x + 34, y, 1, 0, C.line);
+  x += 42; ctx.fillStyle = C.ink; ctx.fillText("实线=调用/数据流", x, y);
+  x += ctx.measureText("实线=调用/数据流").width + 18;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 34, y); ctx.stroke();
+  ctx.setLineDash([]);
+  arrowHead(x + 34, y, 1, 0, "#7c3aed");
+  x += 42; ctx.fillText("虚线=引用/携带/身份", x, y);
+  x += ctx.measureText("虚线=引用/携带/身份").width + 18;
+  ctx.fillText("确=确定型 · 生=生成型 · （二）为（一）中事件存储的展开", x, y);
+}
+
+function drawSection1() {
+  sectionTitle("一 · 主数据流 —— 组件 × 协议对象（有向边=调用/数据流/引用）", 175);
+  for (const e of EDGES) drawEdge(e);
+  for (const k in NODES) drawNode(NODES[k]);
+}
+
+let EVPOS = {};
+function drawSection2() {
+  sectionTitle("二 · 事件图 —— 生产者 → 事件词位（事件存储内，按号段） → 消费者", 1810);
+  /* 事件存储容器 */
+  ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+  rr(250, 1850, 1580, 1010, 10); ctx.fill(); ctx.stroke();
+  ctx.font = "bold 14px 'Microsoft YaHei'"; ctx.fillStyle = C.ink; ctx.textAlign = "left";
+  ctx.fillText("事件存储 · events/<写者>.jsonl —— 按写者分片追加 · 行级合并 union", 272, 1880);
+
+  /* 胶囊布局 */
+  EVPOS = {};
+  const perRow = 5, pitchX = 268, pillW = 250, pillH = 56, startX = 280;
+  const rowIdx = [0, 0, 0, 0, 0, 0];
+  for (const ev of EVENTS) {
+    const g = ev[4], gi = GROUPS[g];
+    const r = Math.floor(rowIdx[g] / perRow);
+    const c = rowIdx[g] % perRow;
+    rowIdx[g]++;
+    const px = startX + c * pitchX;
+    const py = gi[2][r];
+    EVPOS[ev[0]] = { x: px, cy: py + pillH / 2 };
+    const col = EVC[g];
+    rr(px, py, pillW, pillH, 14);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+    if (ev[5]) ctx.setLineDash([6, 4]);
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = col; ctx.fillRect(px + 1.5, py + 1.5, 6, pillH - 3);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = C.ink; ctx.font = "bold 13px 'Microsoft YaHei'";
+    ctx.fillText(ev[0] + "  " + ev[1], px + pillW / 2 + 3, py + 20);
+    ctx.font = "10.5px 'Microsoft YaHei'";
+    if (ev[5]) {
+      ctx.fillStyle = C.red;
+      ctx.fillText(ev[2] + " · 在册无生产链", px + pillW / 2 + 3, py + 40);
+    } else {
+      ctx.fillStyle = C.gray;
+      ctx.fillText(ev[2] + " · " + ev[3] + "定型", px + pillW / 2 + 3, py + 40);
+    }
+  }
+  /* 组标题 */
+  GROUPS.forEach((g, i) => {
+    ctx.font = "bold 13px 'Microsoft YaHei'"; ctx.fillStyle = EVC[i]; ctx.textAlign = "left";
+    ctx.fillText(g[0], 272, g[1]);
+  });
+  /* 9xxx 预留胶囊 */
+  rr(280, 2758, pillW, pillH, 14);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.setLineDash([6, 4]); ctx.strokeStyle = C.g9; ctx.lineWidth = 1.8; ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = C.gray; ctx.font = "bold 13px 'Microsoft YaHei'"; ctx.textAlign = "center";
+  ctx.fillText("号段预留", 280 + pillW / 2, 2778);
+  ctx.font = "10.5px 'Microsoft YaHei'";
+  ctx.fillText("用户自定义语义域 · 暂无词条", 280 + pillW / 2, 2798);
+
+  /* 生产者列与边 */
+  PRODUCERS.forEach((p, i) => {
+    const y = 1930 + i * 78;
+    const x = 30, w = 180, h = 56;
+    rr(x, y, w, h, 7);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = p[1]; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = p[1]; ctx.fillRect(x + 1.5, y + 1.5, 6, h - 3);
+    ctx.fillStyle = C.ink; ctx.font = "bold 13.5px 'Microsoft YaHei'";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(p[0], x + w / 2 + 3, y + h / 2);
+    for (const code of p[2]) {
+      const t = EVPOS[code];
+      const p0 = [x + w, y + h / 2], p3 = [t.x, t.cy];
+      const p1 = [p0[0] + 40, p0[1]], p2 = [p3[0] - 40, p3[1]];
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]);
+      ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+      ctx.strokeStyle = p[1]; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.75;
+      ctx.stroke(); ctx.globalAlpha = 1;
+      arrowHead(p3[0], p3[1], p3[0] - p2[0], p3[1] - p2[1], p[1]);
+    }
+  });
+  /* 消费者列与边 */
+  for (const [name, col, note, y] of CONSUMERS) {
+    const x = 1940, w = 240, h = 64;
+    rr(x, y - h / 2, w, h, 7);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(x + 1.5, y - h / 2 + 1.5, 6, h - 3);
+    ctx.fillStyle = C.ink; ctx.font = "bold 14px 'Microsoft YaHei'"; ctx.textAlign = "center";
+    ctx.fillText(name, x + w / 2 + 3, y - 12);
+    ctx.fillStyle = C.gray; ctx.font = "10.5px 'Microsoft YaHei'";
+    ctx.fillText(note, x + w / 2 + 3, y + 10);
+    const p0 = [1830, y], p1 = [1870, y], p2 = [1900, y], p3 = [x, y];
+    ctx.beginPath(); ctx.moveTo(p0[0], p0[1]);
+    ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+    arrowHead(p3[0], p3[1], p3[0] - p2[0], p3[1] - p2[1], col);
+    haloText("读取", 1885, y - 11, "10.5px 'Microsoft YaHei'", col);
+  }
+}
+
+function drawSection3() {
+  sectionTitle("三 · 状态机群 —— 十台（状态 ─▶ 转移 · 触发事件 ｜ 红字=异常处置）", 2950);
+  SMS.forEach((sm, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const cx = col === 0 ? 70 : 1230;
+    const cy = 3000 + row * 330;
+    const cw = 1110, ch = 310;
+    rr(cx, cy, cw, ch, 10);
+    ctx.fillStyle = "#fdfcff"; ctx.fill();
+    ctx.setLineDash([7, 5]); ctx.strokeStyle = "#d8b4fe"; ctx.lineWidth = 1.8;
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = "bold 16px 'Microsoft YaHei'"; ctx.fillStyle = C.sm; ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sm.t, cx + 20, cy + 28);
+    let px = cx + 24, py = cy + 62;
+    for (const [label, arrow] of sm.chain) {
+      ctx.font = "bold 13px 'Microsoft YaHei'";
+      const pw = Math.max(56, ctx.measureText(label).width + 30);
+      rr(px, py, pw, 44, 22);
+      ctx.fillStyle = "#f5f3ff"; ctx.fill();
+      ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = "#4c1d95"; ctx.textAlign = "center";
+      ctx.fillText(label, px + pw / 2, py + 23);
+      px += pw;
+      if (arrow) {
+        ctx.font = "11.5px 'Microsoft YaHei'";
+        const aw = Math.max(58, ctx.measureText(arrow).width + 26);
+        const y = py + 22;
+        ctx.beginPath(); ctx.moveTo(px + 4, y); ctx.lineTo(px + aw - 5, y);
+        ctx.strokeStyle = C.sm; ctx.lineWidth = 1.8; ctx.stroke();
+        arrowHead(px + aw - 4, y, 1, 0, C.sm);
+        ctx.fillStyle = "#7c3aed"; ctx.textAlign = "center";
+        ctx.fillText(arrow, px + aw / 2, py + 10);
+        px += aw;
+      }
+    }
+    ctx.font = "12px 'Microsoft YaHei'"; ctx.fillStyle = C.red; ctx.textAlign = "left";
+    ctx.fillText("异常处置：" + sm.exc, cx + 24, cy + ch - 26);
+  });
+}
+
+/* ================= 总绘制 ================= */
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
+  ctx.translate(ox, oy); ctx.scale(scale, scale);
+
+  /* 标题 */
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillStyle = C.ink; ctx.font = "bold 30px 'Microsoft YaHei'";
+  ctx.fillText("领域模型一张图 —— 有向图", 70, 52);
+  ctx.font = "13px 'Microsoft YaHei'"; ctx.fillStyle = C.gray;
+  ctx.fillText("实体 · 组件 · 事件 · 状态机 · 协议 · 外部接口 ｜ 架构协议层抽象 · 中文为主 ｜ 2026-11-26 ｜ 事件词表 29 词条（运行时实测）", 70, 92);
+  drawLegend();
+
+  drawSection1();
+  drawSection2();
+  drawSection3();
+
+  /* 页脚 */
+  ctx.font = "13px 'Microsoft YaHei'"; ctx.fillStyle = C.gray; ctx.textAlign = "left";
+  ctx.fillText("实线=调用/数据流 · 虚线=引用/携带/身份 ｜ 虚线胶囊=在册无生产链 ｜ 代码对账底册：同目录《领域模型全量盘点-2026-11-26.md》", 70, 4745);
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
+  ctx.strokeRect(20, 10, W - 40, H - 20);
+}
+
+resize();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+</script>
 </body>
 </html>
