@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "协议图 · 实体与关系",
+    "subtitle": "角色 × 协议对象 × 数据底座 —— 协议层实体模型（属性=协议要素，运行时实测）",
+    "locale": "zh-CN",
+    "output": "docs/loomy-found/协议图-1-实体与关系-2026-11-26.html",
+    "quality_profile": "standard",
+    "views": [
+      {
+        "id": "roles",
+        "label": "角色与裁决",
+        "focus": ["user", "intermediary", "worker", "investigator", "approval", "truth"],
+        "note": "人机边界：用户裁决审批与覆盖，中介 AI 委派子 AI 与调查子 AI，真值表收报与 verdict。"
+      },
+      {
+        "id": "core",
+        "label": "事件核心",
+        "focus": ["event", "chain", "session", "approval"],
+        "note": "事件 17 属性为协议心脏：uuid_v7 身份、prev_hash 成链、writer 绑定会话。"
+      },
+      {
+        "id": "ground",
+        "label": "提交与底座",
+        "focus": ["gittree", "files", "chain", "event"],
+        "note": "语义提交的 trailer 五键即锚点，回指事件链水位；项目文件按内容哈希寻址。"
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "gapY": 58,
+    "gapX": 96
+  },
+  "entities": [
+    {
+      "id": "user",
+      "label": "用户",
+      "tag": "角色",
+      "row": 0,
+      "col": 1,
+      "width": 260,
+      "attributes": [
+        { "name": "裁决", "type": "approve / deny" },
+        { "name": "报告", "type": "user_reported（报）" },
+        { "name": "覆盖", "type": "user_override · 2005" },
+        { "name": "凭据", "type": "BAILU_API_KEY 持有者" }
+      ]
+    },
+    {
+      "id": "intermediary",
+      "label": "中介 AI",
+      "tag": "角色",
+      "row": 0,
+      "col": 0,
+      "width": 300,
+      "attributes": [
+        { "name": "writer_id", "type": "写者身份", "key": "fk", "references": "session.writer_id" },
+        { "name": "中介判断", "type": "intermediary_judgment · 3" },
+        { "name": "路由决策", "type": "route_decision · 1" },
+        { "name": "发起审批", "type": "approval_required · 3002" },
+        { "name": "重提交身份", "type": "同 uuid_v7 + payload hash" }
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "子 AI",
+      "tag": "角色",
+      "row": 0,
+      "col": 2,
+      "width": 280,
+      "attributes": [
+        { "name": "接收", "type": "handoff · 4010" },
+        { "name": "汇报", "type": "worker_report · 4011" },
+        { "name": "call_id", "type": "配对必填" },
+        { "name": "写权", "type": "无 events/ 直接写权（代写）" }
+      ]
+    },
+    {
+      "id": "investigator",
+      "label": "调查子 AI",
+      "tag": "角色",
+      "row": 0,
+      "col": 3,
+      "width": 280,
+      "attributes": [
+        { "name": "来源·派", "type": "handoff 指向调查 worker" },
+        { "name": "verdict·指控", "type": "claims_issue" },
+        { "name": "verdict·证据", "type": "evidence_verdict" },
+        { "name": "报告", "type": "worker_report · 4011" }
+      ]
+    },
+    {
+      "id": "approval",
+      "label": "审批单",
+      "tag": "治理",
+      "row": 1,
+      "col": 2,
+      "width": 260,
+      "attributes": [
+        { "name": "required_id", "type": "uuid_v7", "key": "pk" },
+        { "name": "session_id", "type": "会话" },
+        { "name": "actor", "type": "行为者" },
+        { "name": "resource", "type": "资源" },
+        { "name": "created_at_ms", "type": "时刻" }
+      ]
+    },
+    {
+      "id": "view",
+      "label": "视图",
+      "tag": "上下文",
+      "row": 1,
+      "col": 0,
+      "width": 280,
+      "attributes": [
+        { "name": "input_hash", "type": "sha256(视图全文)", "key": "pk" },
+        { "name": "refs", "type": "引用集" },
+        { "name": "tools_hash", "type": "工具集指纹" },
+        { "name": "model_params", "type": "模型参数" },
+        { "name": "prompt_hash", "type": "提示指纹" },
+        { "name": "assemble_policy_version", "type": "装配版本" }
+      ]
+    },
+    {
+      "id": "event",
+      "label": "事件",
+      "tag": "协议核心 · 17 属性",
+      "row": 1,
+      "col": 1,
+      "width": 320,
+      "attributes": [
+        { "name": "schema_version", "type": "协议版本" },
+        { "name": "event_type", "type": "∈ 29 封闭词表" },
+        { "name": "hlc", "type": "混合逻辑时钟" },
+        { "name": "seq", "type": "分片内序号" },
+        { "name": "writer_id", "type": "写者", "key": "fk", "references": "session.writer_id" },
+        { "name": "uuid_v7", "type": "唯一身份", "key": "pk" },
+        { "name": "intent", "type": "意图" },
+        { "name": "decision", "type": "决策" },
+        { "name": "prev_hash", "type": "前哈希链" },
+        { "name": "causal_parent_hlc", "type": "因果亲" },
+        { "name": "approval_ref", "type": "审批引用" },
+        { "name": "output_kind", "type": "产出类" },
+        { "name": "call_id", "type": "配对键" },
+        { "name": "payload", "type": "载荷" },
+        { "name": "output_hash", "type": "产出哈希" },
+        { "name": "reason_code", "type": "理由码" },
+        { "name": "decision_source", "type": "决策来源" }
+      ]
+    },
+    {
+      "id": "truth",
+      "label": "真值表裁决",
+      "tag": "治理 · 报/派/verdict",
+      "row": 1,
+      "col": 3,
+      "width": 280,
+      "attributes": [
+        { "name": "报", "type": "user_reported（每报必落）" },
+        { "name": "派", "type": "handoff → 调查 worker" },
+        { "name": "verdict", "type": "调查自标" },
+        { "name": "警告", "type": "2001 未验证 / 2002 分歧" },
+        { "name": "阻断", "type": "blocking_triggered · 2004" }
+      ]
+    },
+    {
+      "id": "files",
+      "label": "项目文件",
+      "tag": "底座 · 内容存储",
+      "row": 2,
+      "col": 0,
+      "width": 280,
+      "attributes": [
+        { "name": "content_ref", "type": "64-hex 内容寻址", "key": "pk" },
+        { "name": "性质", "type": "一次验证一个对象" },
+        { "name": "角色", "type": "提交时的工作树" }
+      ]
+    },
+    {
+      "id": "gittree",
+      "label": "git 树",
+      "tag": "底座 · 语义提交",
+      "row": 2,
+      "col": 1,
+      "width": 330,
+      "attributes": [
+        { "name": "语义提交", "type": "语义边界" },
+        { "name": "trailer·序与身", "type": "Event-Seq / Event-Uuid" },
+        { "name": "trailer·写者与注", "type": "Event-Writer / Event-Note" },
+        { "name": "trailer·外注", "type": "X-Note" },
+        { "name": "锚点", "type": "(seq, uuid_v7)" },
+        { "name": "合并", "type": "union（行级）" }
+      ]
+    },
+    {
+      "id": "chain",
+      "label": "事件链",
+      "tag": "底座 · 事件存储",
+      "row": 2,
+      "col": 2,
+      "width": 310,
+      "attributes": [
+        { "name": "shard", "type": "events/<writer_id>.jsonl", "key": "pk" },
+        { "name": "形态", "type": "追加式 append-only" },
+        { "name": "成链", "type": "prev_hash（JCS sha256）" },
+        { "name": "全序", "type": "wall_ms · logical · writer_id · seq" }
+      ]
+    },
+    {
+      "id": "session",
+      "label": "会话身份",
+      "tag": "身份",
+      "row": 2,
+      "col": 3,
+      "width": 280,
+      "attributes": [
+        { "name": "session_id", "type": "会话", "key": "pk" },
+        { "name": "writer_id", "type": "写者", "key": "uk" },
+        { "name": "unit_id", "type": "治理单元" },
+        { "name": "batch_id", "type": "批次" }
+      ]
+    }
+  ],
+  "relationships": [
+    { "id": "user_approval", "from": "user", "to": "approval", "label": "裁决 approve / deny", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "intermediary_view", "from": "intermediary", "to": "view", "label": "装配 · input_hash 锚", "fromCardinality": "one", "toCardinality": "one" },
+    { "id": "intermediary_event", "from": "intermediary", "to": "event", "label": "产出 1 · 3 · 3002", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "intermediary_worker", "from": "intermediary", "to": "worker", "label": "委派 handoff · 4010", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "worker_intermediary", "from": "worker", "to": "intermediary", "label": "汇报 worker_report · 4011", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "intermediary_investigator", "from": "intermediary", "to": "investigator", "label": "派 · handoff 指向调查 worker", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "investigator_truth", "from": "investigator", "to": "truth", "label": "verdict 自标", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "user_truth", "from": "user", "to": "truth", "label": "报 user_reported · 覆盖 2005", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "approval_event", "from": "approval", "to": "event", "label": "approval_ref 引用核验", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "truth_event", "from": "truth", "to": "event", "label": "警告/阻断落盘 2001·2002·2004", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "event_chain", "from": "event", "to": "chain", "label": "追加 · prev_hash 成链", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "event_session", "from": "event", "to": "session", "label": "writer 绑定", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "gittree_chain", "from": "gittree", "to": "chain", "label": "锚点回指 · trailer 五键", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "gittree_files", "from": "gittree", "to": "files", "label": "语义提交含工作树", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "view_files", "from": "view", "to": "files", "label": "选材 refs", "fromCardinality": "many", "toCardinality": "many" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "协议不变量",
+      "items": [
+        "uuid_v7 是事件唯一身份；prev_hash 把分片内事件连成哈希链。",
+        "event_type ∈ 29 词条封闭词表（0xxx 路由 / 1xxx 压缩 / 2xxx 警告 / 3xxx 审计 / 4xxx 运行时）。",
+        "CALL_ID_REQUIRED = { tool_call, tool_result, handoff }，无 call_id 不入链。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "配对协议",
+      "items": [
+        "工具对 4008 → 4009：tool_call 以 call_id=uuid_v7 开，tool_result 闭。",
+        "委派对 4010 → 4011：handoff 派出，worker_report 回。",
+        "审批对 3002 → 3003：重提交身份 = 同 uuid_v7 + payload hash，不匹配即拒。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "提交协议",
+      "items": [
+        "语义提交是协议的语义边界：commit trailer 五键即锚点（Event-Seq / Event-Uuid / Event-Writer / Event-Note / X-Note）。",
+        "四臂 fail-closed：无新事件 / 无锚点 / 锚点失效 / 已重放 → 拒绝并落 3006。",
+        "分片文件行级 union 合并，锚点 uuid 可跨分片定位。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "身份与写权",
+      "items": [
+        "会话身份四元：session · writer · unit · batch。",
+        "事件落盘校验 writer 绑定：event.writer_id 必须等于会话注册写者。",
+        "子 AI 无 events/ 直接写权，事件由主进程代写。"
+      ]
+    }
+  ]
+}
