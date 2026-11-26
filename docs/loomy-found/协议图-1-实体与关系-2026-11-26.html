@@ -5203,7 +5203,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
-      <svg viewBox="0 0 1728 882" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="standard" data-erd-ui="cards" data-reader-fit="intrinsic-height" data-reader-min-text="7.5">
+      <svg viewBox="0 0 1979 1136" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="standard" data-erd-ui="cards" data-reader-fit="intrinsic-height" data-reader-min-text="7.5">
         <title id="archify-diagram-title">协议图 · 实体与关系</title>
         <desc id="archify-diagram-description">角色 × 协议对象 × 数据底座 —— 协议层实体模型（属性=协议要素，运行时实测）</desc>
         <!-- Definitions -->
@@ -5291,125 +5291,155 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <!-- Domain bands (behind the routes so a channel is never washed out) -->
         <g data-domain-band="角色" class="er-hue-database">
-          <rect x="20" y="22" width="1696" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="20" y="22" width="1551" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
           <rect x="28" y="15" width="39" height="15" rx="7.5" class="c-mask"/>
           <rect x="28" y="15" width="39" height="15" rx="7.5" class="er-band-pill"/>
           <text data-domain-label="" x="35" y="25.6" class="t-muted er-band-label" font-size="9" font-weight="700">角色</text>
         </g>
-        <g data-domain-band="治理" class="er-hue-frontend">
-          <rect x="1031" y="216" width="284" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="1039" y="209" width="39" height="15" rx="7.5" class="c-mask"/>
-          <rect x="1039" y="209" width="39" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="1046" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">治理</text>
+        <g data-domain-band="角色 · 生成源" class="er-hue-frontend">
+          <rect x="1653" y="22" width="304" height="102" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="1661" y="15" width="95" height="15" rx="7.5" class="c-mask"/>
+          <rect x="1661" y="15" width="95" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="1668" y="25.6" class="t-muted er-band-label" font-size="9" font-weight="700">角色 · 生成源</text>
         </g>
-        <g data-domain-band="上下文" class="er-hue-backend">
+        <g data-domain-band="治理" class="er-hue-backend">
+          <rect x="886" y="216" width="284" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="894" y="209" width="39" height="15" rx="7.5" class="c-mask"/>
+          <rect x="894" y="209" width="39" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="901" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">治理</text>
+        </g>
+        <g data-domain-band="上下文" class="er-hue-cloud">
           <rect x="30" y="216" width="304" height="182" rx="12" class="c-lane er-band" stroke-width="1"/>
           <rect x="38" y="209" width="52" height="15" rx="7.5" class="c-mask"/>
           <rect x="38" y="209" width="52" height="15" rx="7.5" class="er-band-pill"/>
           <text data-domain-label="" x="45" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">上下文</text>
         </g>
-        <g data-domain-band="协议核心 · 17 属性" class="er-hue-cloud">
-          <rect x="486" y="216" width="344" height="402" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="494" y="209" width="126" height="15" rx="7.5" class="c-mask"/>
-          <rect x="494" y="209" width="126" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="501" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">协议核心 · 17 属性</text>
+        <g data-domain-band="协议核心 · 17 属性" class="er-hue-messagebus">
+          <rect x="425" y="216" width="344" height="402" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="433" y="209" width="126" height="15" rx="7.5" class="c-mask"/>
+          <rect x="433" y="209" width="126" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="440" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">协议核心 · 17 属性</text>
         </g>
-        <g data-domain-band="治理 · 报/派/verdict" class="er-hue-messagebus">
-          <rect x="1412" y="216" width="304" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="1420" y="209" width="138" height="15" rx="7.5" class="c-mask"/>
-          <rect x="1420" y="209" width="138" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="1427" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">治理 · 报/派/verdict</text>
+        <g data-domain-band="治理 · 报/派/verdict" class="er-hue-security">
+          <rect x="1267" y="216" width="304" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="1275" y="209" width="138" height="15" rx="7.5" class="c-mask"/>
+          <rect x="1275" y="209" width="138" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="1282" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">治理 · 报/派/verdict</text>
         </g>
-        <g data-domain-band="底座 · 内容存储" class="er-hue-security">
+        <g data-domain-band="未落盘 · 生成型载体" class="er-hue-database">
+          <rect x="1643" y="216" width="324" height="262" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="1651" y="209" width="132" height="15" rx="7.5" class="c-mask"/>
+          <rect x="1651" y="209" width="132" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="1658" y="219.6" class="t-muted er-band-label" font-size="9" font-weight="700">未落盘 · 生成型载体</text>
+        </g>
+        <g data-domain-band="底座 · 内容存储" class="er-hue-frontend">
           <rect x="30" y="650" width="304" height="122" rx="12" class="c-lane er-band" stroke-width="1"/>
           <rect x="38" y="643" width="107" height="15" rx="7.5" class="c-mask"/>
           <rect x="38" y="643" width="107" height="15" rx="7.5" class="er-band-pill"/>
           <text data-domain-label="" x="45" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">底座 · 内容存储</text>
         </g>
-        <g data-domain-band="底座 · 语义提交" class="er-hue-database">
-          <rect x="481" y="650" width="354" height="182" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="489" y="643" width="107" height="15" rx="7.5" class="c-mask"/>
-          <rect x="489" y="643" width="107" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="496" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">底座 · 语义提交</text>
+        <g data-domain-band="底座 · 语义提交" class="er-hue-backend">
+          <rect x="420" y="650" width="354" height="242" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="428" y="643" width="107" height="15" rx="7.5" class="c-mask"/>
+          <rect x="428" y="643" width="107" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="435" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">底座 · 语义提交</text>
         </g>
-        <g data-domain-band="底座 · 事件存储" class="er-hue-frontend">
-          <rect x="1006" y="650" width="334" height="142" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="1014" y="643" width="107" height="15" rx="7.5" class="c-mask"/>
-          <rect x="1014" y="643" width="107" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="1021" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">底座 · 事件存储</text>
+        <g data-domain-band="底座 · 事件存储" class="er-hue-cloud">
+          <rect x="861" y="650" width="334" height="142" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="869" y="643" width="107" height="15" rx="7.5" class="c-mask"/>
+          <rect x="869" y="643" width="107" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="876" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">底座 · 事件存储</text>
         </g>
-        <g data-domain-band="身份" class="er-hue-backend">
-          <rect x="1412" y="650" width="304" height="142" rx="12" class="c-lane er-band" stroke-width="1"/>
-          <rect x="1420" y="643" width="39" height="15" rx="7.5" class="c-mask"/>
-          <rect x="1420" y="643" width="39" height="15" rx="7.5" class="er-band-pill"/>
-          <text data-domain-label="" x="1427" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">身份</text>
+        <g data-domain-band="身份" class="er-hue-messagebus">
+          <rect x="1267" y="650" width="304" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="1275" y="643" width="39" height="15" rx="7.5" class="c-mask"/>
+          <rect x="1275" y="643" width="39" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="1282" y="653.6" class="t-muted er-band-label" font-size="9" font-weight="700">身份</text>
+        </g>
+        <g data-domain-band="治理 · 复刻校验" class="er-hue-security">
+          <rect x="876" y="924" width="304" height="162" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="884" y="917" width="107" height="15" rx="7.5" class="c-mask"/>
+          <rect x="884" y="917" width="107" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="891" y="927.6" class="t-muted er-band-label" font-size="9" font-weight="700">治理 · 复刻校验</text>
+        </g>
+        <g data-domain-band="生命周期" class="er-hue-database">
+          <rect x="1277" y="924" width="670" height="122" rx="12" class="c-lane er-band" stroke-width="1"/>
+          <rect x="1285" y="917" width="64" height="15" rx="7.5" class="c-mask"/>
+          <rect x="1285" y="917" width="64" height="15" rx="7.5" class="er-band-pill"/>
+          <text data-domain-label="" x="1292" y="927.6" class="t-muted er-band-label" font-size="9" font-weight="700">生命周期</text>
         </g>
 
         <!-- Bundled relationship trunks (under the branches: a bus runs close
              to the shared side, so a cardinality glyph that reaches further out
              has to stay readable over it, and the ring's mask has to be able to
              punch through) -->
-        <path data-er-trunk="" data-composition-points="348,144;348,422" d="M 348 144 L 348 422" class="a-default" stroke-width="1.5"/>
-        <path data-er-trunk="" data-composition-points="834,314;834,386" d="M 834 314 L 834 386" class="a-default" stroke-width="1.5"/>
-        <path data-er-trunk="" data-composition-points="1002,434;1002,714" d="M 1002 434 L 1002 714" class="a-default" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="348,156;348,422" d="M 348 156 L 348 422" class="a-default" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="773,314;773,374" d="M 773 314 L 773 374" class="a-default" stroke-width="1.5"/>
+        <path data-er-trunk="" data-composition-points="857,446;857,776" d="M 857 446 L 857 776" class="a-default" stroke-width="1.5"/>
 
         <!-- Relationship paths (before entities for correct z-order) -->
-        <path data-edge-from="user" data-edge-to="approval" data-edge-label="裁决 approve / deny" data-edge-key="0" data-edge-id="user_approval" data-er-ends="one many" data-composition-points="788,86;915.5,86;915.5,290;1043,290" d="M 788 86 L 907.5 86 Q 915.5 86 915.5 94 L 915.5 282 Q 915.5 290 923.5 290 L 1043 290" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="user" data-edge-to="approval" data-edge-label="裁决" data-edge-key="0" data-edge-id="user_approval" data-er-ends="one many" data-composition-points="727,86;812.5,86;812.5,290;898,290" d="M 727 86 L 804.5 86 Q 812.5 86 812.5 94 L 812.5 282 Q 812.5 290 820.5 290 L 898 290" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
         <path data-edge-from="intermediary" data-edge-to="view" data-edge-label="装配 · input_hash 锚" data-edge-key="1" data-edge-id="intermediary_view" data-er-ends="one" data-composition-points="182,176;182,234" d="M 182 176 L 182 234" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="intermediary" data-edge-to="event" data-edge-label="产出 1 · 3 · 3002" data-edge-key="2" data-edge-id="intermediary_event" data-er-ends="one many" data-composition-points="332,144;348,144;348,422;498,422" d="M 332 144 L 348 144 M 348 422 L 498 422" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="intermediary" data-edge-to="worker" data-edge-label="委派 handoff · 4010" data-edge-key="3" data-edge-id="intermediary_worker" data-er-ends="one many" data-composition-points="332,96;515,96;515,27;1009,27;1009,86;1033,86" d="M 332 96 L 507 96 Q 515 96 515 88 L 515 35 Q 515 27 523 27 L 1001 27 Q 1009 27 1009 35 L 1009 78 Q 1009 86 1017 86 L 1033 86" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="worker" data-edge-to="intermediary" data-edge-label="汇报 worker_report · 4011" data-edge-key="4" data-edge-id="worker_intermediary" data-er-ends="many one" data-composition-points="1033,110;994,110;994,27;356,27;356,120;332,120" d="M 1033 110 L 1002 110 Q 994 110 994 102 L 994 35 Q 994 27 986 27 L 364 27 Q 356 27 356 35 L 356 112 Q 356 120 348 120 L 332 120" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="intermediary" data-edge-to="investigator" data-edge-label="派 · handoff 指向调查 worker" data-edge-key="5" data-edge-id="intermediary_investigator" data-er-ends="one many" data-composition-points="332,72;515,72;515,27;1400,27;1400,98;1424,98" d="M 332 72 L 507 72 Q 515 72 515 64 L 515 35 Q 515 27 523 27 L 1392 27 Q 1400 27 1400 35 L 1400 90 Q 1400 98 1408 98 L 1424 98" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="investigator" data-edge-to="truth" data-edge-label="verdict 自标" data-edge-key="6" data-edge-id="investigator_truth" data-er-ends="one many" data-composition-points="1564,156;1564,234" d="M 1564 156 L 1564 234" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="user" data-edge-to="truth" data-edge-label="报 user_reported · 覆盖 2005" data-edge-key="7" data-edge-id="user_truth" data-er-ends="one many" data-composition-points="788,110;986,110;986,221;1400,221;1400,290;1424,290" d="M 788 110 L 978 110 Q 986 110 986 118 L 986 213 Q 986 221 994 221 L 1392 221 Q 1400 221 1400 229 L 1400 282 Q 1400 290 1408 290 L 1424 290" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="approval" data-edge-to="event" data-edge-label="approval_ref 引用核验" data-edge-key="8" data-edge-id="approval_event" data-er-ends="many one" data-composition-points="1043,314;834,314;834,386;818,386" d="M 1043 314 L 834 314 M 834 386 L 818 386" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="truth" data-edge-to="event" data-edge-label="警告/阻断落盘 2001·2002·2004" data-edge-key="9" data-edge-id="truth_event" data-er-ends="one many" data-composition-points="1424,314;1400,314;1400,410;818,410" d="M 1424 314 L 1408 314 Q 1400 314 1400 322 L 1400 402 Q 1400 410 1392 410 L 818 410" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
-        <path data-edge-from="event" data-edge-to="chain" data-edge-label="追加 · prev_hash 成链" data-edge-key="10" data-edge-id="event_chain" data-er-ends="many one" data-composition-points="818,434;1002,434;1002,714;1018,714" d="M 818 434 L 1002 434 M 1002 714 L 1018 714" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="event" data-edge-to="session" data-edge-label="writer 绑定" data-edge-key="11" data-edge-id="event_session" data-er-ends="many one" data-composition-points="818,458;1400,458;1400,726;1424,726" d="M 818 458 L 1392 458 Q 1400 458 1400 466 L 1400 718 Q 1400 726 1408 726 L 1424 726" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="gittree" data-edge-to="chain" data-edge-label="锚点回指 · trailer 五键" data-edge-key="12" data-edge-id="gittree_chain" data-er-ends="many one" data-composition-points="823,738;1018,738" d="M 823 738 L 1018 738" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
-        <path data-edge-from="gittree" data-edge-to="files" data-edge-label="语义提交含工作树" data-edge-key="13" data-edge-id="gittree_files" data-er-ends="one many" data-composition-points="493,746;407.5,746;407.5,716;322,716" d="M 493 746 L 415.5 746 Q 407.5 746 407.5 738 L 407.5 724 Q 407.5 716 399.5 716 L 322 716" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="intermediary" data-edge-to="event" data-edge-label="产出" data-edge-key="2" data-edge-id="intermediary_event" data-er-ends="one many" data-composition-points="332,156;348,156;348,422;437,422" d="M 332 156 L 348 156 M 348 422 L 437 422" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="intermediary" data-edge-to="worker" data-edge-label="委派 handoff · 4010" data-edge-key="3" data-edge-id="intermediary_worker" data-er-ends="one many" data-composition-points="332,108;454,108;454,27;864,27;864,86;888,86" d="M 332 108 L 446 108 Q 454 108 454 100 L 454 35 Q 454 27 462 27 L 856 27 Q 864 27 864 35 L 864 78 Q 864 86 872 86 L 888 86" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="worker" data-edge-to="intermediary" data-edge-label="汇报 worker_report · 4011" data-edge-key="4" data-edge-id="worker_intermediary" data-er-ends="many one" data-composition-points="888,110;849,110;849,27;356,27;356,132;332,132" d="M 888 110 L 857 110 Q 849 110 849 102 L 849 35 Q 849 27 841 27 L 364 27 Q 356 27 356 35 L 356 124 Q 356 132 348 132 L 332 132" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="intermediary" data-edge-to="investigator" data-edge-label="派 · handoff 指向调查 worker" data-edge-key="5" data-edge-id="intermediary_investigator" data-er-ends="one many" data-composition-points="332,84;454,84;454,27;1255,27;1255,98;1279,98" d="M 332 84 L 446 84 Q 454 84 454 76 L 454 35 Q 454 27 462 27 L 1247 27 Q 1255 27 1255 35 L 1255 90 Q 1255 98 1263 98 L 1279 98" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="investigator" data-edge-to="truth" data-edge-label="verdict 自标" data-edge-key="6" data-edge-id="investigator_truth" data-er-ends="one many" data-composition-points="1419,156;1419,234" d="M 1419 156 L 1419 234" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="user" data-edge-to="truth" data-edge-label="报 user_reported · 覆盖 2005" data-edge-key="7" data-edge-id="user_truth" data-er-ends="one many" data-composition-points="727,110;841,110;841,221;1255,221;1255,290;1279,290" d="M 727 110 L 833 110 Q 841 110 841 118 L 841 213 Q 841 221 849 221 L 1247 221 Q 1255 221 1255 229 L 1255 282 Q 1255 290 1263 290 L 1279 290" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="approval" data-edge-to="event" data-edge-label="引用核验" data-edge-key="8" data-edge-id="approval_event" data-er-ends="many one" data-composition-points="898,314;773,314;773,374;757,374" d="M 898 314 L 773 314 M 773 374 L 757 374" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="truth" data-edge-to="event" data-edge-label="警告/阻断落盘 2001·2002·2004" data-edge-key="9" data-edge-id="truth_event" data-er-ends="one many" data-composition-points="1279,314;1255,314;1255,398;757,398" d="M 1279 314 L 1263 314 Q 1255 314 1255 322 L 1255 390 Q 1255 398 1247 398 L 757 398" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="event" data-edge-to="chain" data-edge-label="追加成链" data-edge-key="10" data-edge-id="event_chain" data-er-ends="many one" data-composition-points="757,446;857,446;857,714;873,714" d="M 757 446 L 857 446 M 857 714 L 873 714" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="event" data-edge-to="session" data-edge-label="writer 绑定" data-edge-key="11" data-edge-id="event_session" data-er-ends="many one" data-composition-points="757,470;1255,470;1255,736;1279,736" d="M 757 470 L 1247 470 Q 1255 470 1255 478 L 1255 728 Q 1255 736 1263 736 L 1279 736" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="gittree" data-edge-to="chain" data-edge-label="锚点回指" data-edge-key="12" data-edge-id="gittree_chain" data-er-ends="many one" data-composition-points="762,776;857,776;857,738;873,738" d="M 762 776 L 857 776 M 857 738 L 873 738" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="gittree" data-edge-to="files" data-edge-label="工作树" data-edge-key="13" data-edge-id="gittree_files" data-er-ends="one many" data-composition-points="432,776;377,776;377,716;322,716" d="M 432 776 L 385 776 Q 377 776 377 768 L 377 724 Q 377 716 369 716 L 322 716" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
         <path data-edge-from="view" data-edge-to="files" data-edge-label="选材 refs" data-edge-key="14" data-edge-id="view_files" data-er-ends="many" data-composition-points="182,390;182,668" d="M 182 390 L 182 668" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-many-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="intermediary" data-edge-to="model_api" data-edge-label="调用 · 凭据出网" data-edge-key="15" data-edge-id="intermediary_model" data-er-ends="one" data-composition-points="332,60;454,60;454,27;1641,27;1641,78;1665,78" d="M 332 60 L 446 60 Q 454 60 454 52 L 454 35 Q 454 27 462 27 L 1633 27 Q 1641 27 1641 35 L 1641 70 Q 1641 78 1649 78 L 1665 78" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="model_api" data-edge-to="draft" data-edge-label="生成响应" data-edge-key="16" data-edge-id="model_draft" data-er-ends="one many" data-composition-points="1805,116;1805,234" d="M 1805 116 L 1805 234" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="draft" data-edge-to="event" data-edge-label="物化 · 补 hlc/seq/prev_hash" data-edge-key="17" data-edge-id="draft_event" data-er-ends="one" data-composition-points="1655,352;1631,352;1631,422;757,422" d="M 1655 352 L 1639 352 Q 1631 352 1631 360 L 1631 414 Q 1631 422 1623 422 L 757 422" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-one-end)"/>
+        <path data-edge-from="unit" data-edge-to="session" data-edge-label="绑定" data-edge-key="18" data-edge-id="unit_session" data-er-ends="one many" data-composition-points="1419,942;1419,804" d="M 1419 942 L 1419 804" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="batch" data-edge-to="session" data-edge-label="绑定" data-edge-key="19" data-edge-id="batch_session" data-er-ends="one many" data-composition-points="1675,990;1617,990;1617,736;1559,736" d="M 1675 990 L 1625 990 Q 1617 990 1617 982 L 1617 744 Q 1617 736 1609 736 L 1559 736" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
+        <path data-edge-from="chain" data-edge-to="replay" data-edge-label="复刻校验" data-edge-key="20" data-edge-id="chain_replay" data-er-ends="one many" data-composition-points="1028,784;1028,942" d="M 1028 784 L 1028 942" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-start="url(#er-one-start)" marker-end="url(#er-many-end)"/>
 
         <!-- Entities -->
         <g id="node-user" data-node-id="user" data-node-label="用户" tabindex="0" role="button" aria-label="聚焦用户，实体" aria-pressed="false" data-node-kind="database" data-node-tag="角色" data-node-context="实体" class="er-hue-database">
           <title>用户 · 实体 · 角色</title>
-          <rect x="528" y="40" width="260" height="116" rx="8" class="c-mask"/>
-          <rect x="528" y="40" width="260" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:0" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 536 40 H 780 A 8 8 0 0 1 788 48 V 70 H 528 V 48 A 8 8 0 0 1 536 40 Z"/>
-          <path class="er-table-cap" d="M 540 41.4 H 776" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(536 47) scale(0.875)">
+          <rect x="467" y="40" width="260" height="116" rx="8" class="c-mask"/>
+          <rect x="467" y="40" width="260" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:0" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 475 40 H 719 A 8 8 0 0 1 727 48 V 70 H 467 V 48 A 8 8 0 0 1 475 40 Z"/>
+          <path class="er-table-cap" d="M 479 41.4 H 715" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(475 47) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="658" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">用户</text>
-          <line x1="528" y1="70" x2="788" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="597" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">用户</text>
+          <line x1="467" y1="70" x2="727" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="528" y1="70" x2="788" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="467" y1="70" x2="727" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="570" y="85" class="t-primary" font-size="11">裁决</text>
-            <text data-detail="context" x="776" y="85" class="er-type" font-size="10.5" text-anchor="end">approve / deny</text>
+            <text data-detail="context" x="509" y="85" class="t-primary" font-size="11">裁决</text>
+            <text data-detail="context" x="715" y="85" class="er-type" font-size="10.5" text-anchor="end">approve / deny</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="528" y1="90" x2="788" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="532" y="91" width="252" height="18" rx="4" class="er-zebra"/>
+            <line x1="467" y1="90" x2="727" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="471" y="91" width="252" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="570" y="105" class="t-primary" font-size="11">报告</text>
-            <text data-detail="context" x="776" y="105" class="er-type" font-size="10.5" text-anchor="end">user_reported（报）</text>
+            <text data-detail="context" x="509" y="105" class="t-primary" font-size="11">报告</text>
+            <text data-detail="context" x="715" y="105" class="er-type" font-size="10.5" text-anchor="end">user_reported（报）</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="528" y1="110" x2="788" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="467" y1="110" x2="727" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="570" y="125" class="t-primary" font-size="11">覆盖</text>
-            <text data-detail="context" x="776" y="125" class="er-type" font-size="10.5" text-anchor="end">user_override · 2005</text>
+            <text data-detail="context" x="509" y="125" class="t-primary" font-size="11">覆盖</text>
+            <text data-detail="context" x="715" y="125" class="er-type" font-size="10.5" text-anchor="end">user_override · 2005</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="528" y1="130" x2="788" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="532" y="131" width="252" height="18" rx="4" class="er-zebra"/>
+            <line x1="467" y1="130" x2="727" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="471" y="131" width="252" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="570" y="145" class="t-primary" font-size="11">凭据</text>
-            <text data-detail="context" x="776" y="145" class="er-type" font-size="10.5" text-anchor="end">BAILU_API_KEY 持有者</text>
+            <text data-detail="context" x="509" y="145" class="t-primary" font-size="11">凭据</text>
+            <text data-detail="context" x="715" y="145" class="er-type" font-size="10.5" text-anchor="end">BAILU_API_KEY 持有者</text>
           </g>
         </g>
 
@@ -5464,138 +5494,166 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
         <g id="node-worker" data-node-id="worker" data-node-label="子 AI" tabindex="0" role="button" aria-label="聚焦子 AI，实体" aria-pressed="false" data-node-kind="database" data-node-tag="角色" data-node-context="实体" class="er-hue-database">
           <title>子 AI · 实体 · 角色</title>
-          <rect x="1033" y="40" width="280" height="116" rx="8" class="c-mask"/>
-          <rect x="1033" y="40" width="280" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:4" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1041 40 H 1305 A 8 8 0 0 1 1313 48 V 70 H 1033 V 48 A 8 8 0 0 1 1041 40 Z"/>
-          <path class="er-table-cap" d="M 1045 41.4 H 1301" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1041 47) scale(0.875)">
+          <rect x="888" y="40" width="280" height="116" rx="8" class="c-mask"/>
+          <rect x="888" y="40" width="280" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:4" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 896 40 H 1160 A 8 8 0 0 1 1168 48 V 70 H 888 V 48 A 8 8 0 0 1 896 40 Z"/>
+          <path class="er-table-cap" d="M 900 41.4 H 1156" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(896 47) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1173" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">子 AI</text>
-          <line x1="1033" y1="70" x2="1313" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1028" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">子 AI</text>
+          <line x1="888" y1="70" x2="1168" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1033" y1="70" x2="1313" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="888" y1="70" x2="1168" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1075" y="85" class="t-primary" font-size="11">接收</text>
-            <text data-detail="context" x="1301" y="85" class="er-type" font-size="10.5" text-anchor="end">handoff · 4010</text>
+            <text data-detail="context" x="930" y="85" class="t-primary" font-size="11">接收</text>
+            <text data-detail="context" x="1156" y="85" class="er-type" font-size="10.5" text-anchor="end">handoff · 4010</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1033" y1="90" x2="1313" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1037" y="91" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="888" y1="90" x2="1168" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="892" y="91" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1075" y="105" class="t-primary" font-size="11">汇报</text>
-            <text data-detail="context" x="1301" y="105" class="er-type" font-size="10.5" text-anchor="end">worker_report · 4011</text>
+            <text data-detail="context" x="930" y="105" class="t-primary" font-size="11">汇报</text>
+            <text data-detail="context" x="1156" y="105" class="er-type" font-size="10.5" text-anchor="end">worker_report · 4011</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1033" y1="110" x2="1313" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="888" y1="110" x2="1168" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1075" y="125" class="t-primary" font-size="11">call_id</text>
-            <text data-detail="context" x="1301" y="125" class="er-type" font-size="10.5" text-anchor="end">配对必填</text>
+            <text data-detail="context" x="930" y="125" class="t-primary" font-size="11">call_id</text>
+            <text data-detail="context" x="1156" y="125" class="er-type" font-size="10.5" text-anchor="end">配对必填</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1033" y1="130" x2="1313" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1037" y="131" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="888" y1="130" x2="1168" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="892" y="131" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1075" y="145" class="t-primary" font-size="11">写权</text>
-            <text data-detail="context" x="1301" y="145" class="er-type" font-size="10.5" text-anchor="end">无 events/ 直接写权（代写）</text>
+            <text data-detail="context" x="930" y="145" class="t-primary" font-size="11">写权</text>
+            <text data-detail="context" x="1156" y="145" class="er-type" font-size="10.5" text-anchor="end">无 events/ 直接写权（代写）</text>
           </g>
         </g>
 
         <g id="node-investigator" data-node-id="investigator" data-node-label="调查子 AI" tabindex="0" role="button" aria-label="聚焦调查子 AI，实体" aria-pressed="false" data-node-kind="database" data-node-tag="角色" data-node-context="实体" class="er-hue-database">
           <title>调查子 AI · 实体 · 角色</title>
-          <rect x="1424" y="40" width="280" height="116" rx="8" class="c-mask"/>
-          <rect x="1424" y="40" width="280" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:6" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1432 40 H 1696 A 8 8 0 0 1 1704 48 V 70 H 1424 V 48 A 8 8 0 0 1 1432 40 Z"/>
-          <path class="er-table-cap" d="M 1436 41.4 H 1692" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1432 47) scale(0.875)">
+          <rect x="1279" y="40" width="280" height="116" rx="8" class="c-mask"/>
+          <rect x="1279" y="40" width="280" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:6" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1287 40 H 1551 A 8 8 0 0 1 1559 48 V 70 H 1279 V 48 A 8 8 0 0 1 1287 40 Z"/>
+          <path class="er-table-cap" d="M 1291 41.4 H 1547" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1287 47) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1564" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">调查子 AI</text>
-          <line x1="1424" y1="70" x2="1704" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1419" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">调查子 AI</text>
+          <line x1="1279" y1="70" x2="1559" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1424" y1="70" x2="1704" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="70" x2="1559" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="85" class="t-primary" font-size="11">来源·派</text>
-            <text data-detail="context" x="1692" y="85" class="er-type" font-size="10.5" text-anchor="end">handoff 指向调查 worker</text>
+            <text data-detail="context" x="1321" y="85" class="t-primary" font-size="11">来源·派</text>
+            <text data-detail="context" x="1547" y="85" class="er-type" font-size="10.5" text-anchor="end">handoff 指向调查 worker</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1424" y1="90" x2="1704" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="91" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="1279" y1="90" x2="1559" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="91" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1466" y="105" class="t-primary" font-size="11">verdict·指控</text>
-            <text data-detail="context" x="1692" y="105" class="er-type" font-size="10.5" text-anchor="end">claims_issue</text>
+            <text data-detail="context" x="1321" y="105" class="t-primary" font-size="11">verdict·指控</text>
+            <text data-detail="context" x="1547" y="105" class="er-type" font-size="10.5" text-anchor="end">claims_issue</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1424" y1="110" x2="1704" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="110" x2="1559" y2="110" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="125" class="t-primary" font-size="11">verdict·证据</text>
-            <text data-detail="context" x="1692" y="125" class="er-type" font-size="10.5" text-anchor="end">evidence_verdict</text>
+            <text data-detail="context" x="1321" y="125" class="t-primary" font-size="11">verdict·证据</text>
+            <text data-detail="context" x="1547" y="125" class="er-type" font-size="10.5" text-anchor="end">evidence_verdict</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1424" y1="130" x2="1704" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="131" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="1279" y1="130" x2="1559" y2="130" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="131" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1466" y="145" class="t-primary" font-size="11">报告</text>
-            <text data-detail="context" x="1692" y="145" class="er-type" font-size="10.5" text-anchor="end">worker_report · 4011</text>
+            <text data-detail="context" x="1321" y="145" class="t-primary" font-size="11">报告</text>
+            <text data-detail="context" x="1547" y="145" class="er-type" font-size="10.5" text-anchor="end">worker_report · 4011</text>
           </g>
         </g>
 
-        <g id="node-approval" data-node-id="approval" data-node-label="审批单" tabindex="0" role="button" aria-label="聚焦审批单，实体" aria-pressed="false" data-node-kind="database" data-node-tag="治理" data-node-context="实体" class="er-hue-frontend">
-          <title>审批单 · 实体 · 治理</title>
-          <rect x="1043" y="234" width="260" height="136" rx="8" class="c-mask"/>
-          <rect x="1043" y="234" width="260" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1051 234 H 1295 A 8 8 0 0 1 1303 242 V 264 H 1043 V 242 A 8 8 0 0 1 1051 234 Z"/>
-          <path class="er-table-cap" d="M 1055 235.4 H 1291" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1051 241) scale(0.875)">
+        <g id="node-model_api" data-node-id="model_api" data-node-label="外部模型 API" tabindex="0" role="button" aria-label="聚焦外部模型 API，实体" aria-pressed="false" data-node-kind="database" data-node-tag="角色 · 生成源" data-node-context="实体" class="er-hue-frontend">
+          <title>外部模型 API · 实体 · 角色 · 生成源</title>
+          <rect x="1665" y="40" width="280" height="76" rx="8" class="c-mask"/>
+          <rect x="1665" y="40" width="280" height="76" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1673 40 H 1937 A 8 8 0 0 1 1945 48 V 70 H 1665 V 48 A 8 8 0 0 1 1673 40 Z"/>
+          <path class="er-table-cap" d="M 1677 41.4 H 1933" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1673 47) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1173" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">审批单</text>
-          <line x1="1043" y1="264" x2="1303" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1805" y="59" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">外部模型 API</text>
+          <line x1="1665" y1="70" x2="1945" y2="70" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1043" y1="264" x2="1303" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1665" y1="70" x2="1945" y2="70" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="1053" y="269" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1064" y="279" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="1085" y="279" class="t-primary er-name-pk" font-size="11">required_id</text>
-            <text data-detail="context" x="1291" y="279" class="er-type" font-size="10.5" text-anchor="end">uuid_v7</text>
+
+            <text data-detail="context" x="1707" y="85" class="t-primary" font-size="11">调用凭据</text>
+            <text data-detail="context" x="1933" y="85" class="er-type" font-size="10.5" text-anchor="end">BAILU_API_KEY 出网</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1043" y1="284" x2="1303" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1047" y="285" width="252" height="18" rx="4" class="er-zebra"/>
+            <line x1="1665" y1="90" x2="1945" y2="90" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1669" y="91" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1085" y="299" class="t-primary" font-size="11">session_id</text>
-            <text data-detail="context" x="1291" y="299" class="er-type" font-size="10.5" text-anchor="end">会话</text>
+            <text data-detail="context" x="1707" y="105" class="t-primary" font-size="11">响应形态</text>
+            <text data-detail="context" x="1933" y="105" class="er-type" font-size="10.5" text-anchor="end">生成型 · fail-closed 解析</text>
+          </g>
+        </g>
+
+        <g id="node-approval" data-node-id="approval" data-node-label="审批单" tabindex="0" role="button" aria-label="聚焦审批单，实体" aria-pressed="false" data-node-kind="database" data-node-tag="治理" data-node-context="实体" class="er-hue-backend">
+          <title>审批单 · 实体 · 治理</title>
+          <rect x="898" y="234" width="260" height="136" rx="8" class="c-mask"/>
+          <rect x="898" y="234" width="260" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:1" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 906 234 H 1150 A 8 8 0 0 1 1158 242 V 264 H 898 V 242 A 8 8 0 0 1 906 234 Z"/>
+          <path class="er-table-cap" d="M 910 235.4 H 1146" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(906 241) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1028" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">审批单</text>
+          <line x1="898" y1="264" x2="1158" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="898" y1="264" x2="1158" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+            <rect x="908" y="269" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="919" y="279" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="940" y="279" class="t-primary er-name-pk" font-size="11">required_id</text>
+            <text data-detail="context" x="1146" y="279" class="er-type" font-size="10.5" text-anchor="end">uuid_v7</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="898" y1="284" x2="1158" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="902" y="285" width="252" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="940" y="299" class="t-primary" font-size="11">session_id</text>
+            <text data-detail="context" x="1146" y="299" class="er-type" font-size="10.5" text-anchor="end">会话</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1043" y1="304" x2="1303" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="898" y1="304" x2="1158" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1085" y="319" class="t-primary" font-size="11">actor</text>
-            <text data-detail="context" x="1291" y="319" class="er-type" font-size="10.5" text-anchor="end">行为者</text>
+            <text data-detail="context" x="940" y="319" class="t-primary" font-size="11">actor</text>
+            <text data-detail="context" x="1146" y="319" class="er-type" font-size="10.5" text-anchor="end">行为者</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1043" y1="324" x2="1303" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1047" y="325" width="252" height="18" rx="4" class="er-zebra"/>
+            <line x1="898" y1="324" x2="1158" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="902" y="325" width="252" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1085" y="339" class="t-primary" font-size="11">resource</text>
-            <text data-detail="context" x="1291" y="339" class="er-type" font-size="10.5" text-anchor="end">资源</text>
+            <text data-detail="context" x="940" y="339" class="t-primary" font-size="11">resource</text>
+            <text data-detail="context" x="1146" y="339" class="er-type" font-size="10.5" text-anchor="end">资源</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="1043" y1="344" x2="1303" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="898" y1="344" x2="1158" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1085" y="359" class="t-primary" font-size="11">created_at_ms</text>
-            <text data-detail="context" x="1291" y="359" class="er-type" font-size="10.5" text-anchor="end">时刻</text>
+            <text data-detail="context" x="940" y="359" class="t-primary" font-size="11">created_at_ms</text>
+            <text data-detail="context" x="1146" y="359" class="er-type" font-size="10.5" text-anchor="end">时刻</text>
           </g>
         </g>
 
-        <g id="node-view" data-node-id="view" data-node-label="视图" tabindex="0" role="button" aria-label="聚焦视图，实体" aria-pressed="false" data-node-kind="database" data-node-tag="上下文" data-node-context="实体" class="er-hue-backend">
+        <g id="node-view" data-node-id="view" data-node-label="视图" tabindex="0" role="button" aria-label="聚焦视图，实体" aria-pressed="false" data-node-kind="database" data-node-tag="上下文" data-node-context="实体" class="er-hue-cloud">
           <title>视图 · 实体 · 上下文</title>
           <rect x="42" y="234" width="280" height="156" rx="8" class="c-mask"/>
           <rect x="42" y="234" width="280" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:2" stroke-width="1.2"/>
@@ -5651,189 +5709,273 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </g>
         </g>
 
-        <g id="node-event" data-node-id="event" data-node-label="事件" tabindex="0" role="button" aria-label="聚焦事件，实体" aria-pressed="false" data-node-kind="database" data-node-tag="协议核心 · 17 属性" data-node-context="实体" class="er-hue-cloud">
+        <g id="node-event" data-node-id="event" data-node-label="事件" tabindex="0" role="button" aria-label="聚焦事件，实体" aria-pressed="false" data-node-kind="database" data-node-tag="协议核心 · 17 属性" data-node-context="实体" class="er-hue-messagebus">
           <title>事件 · 实体 · 协议核心 · 17 属性</title>
-          <rect x="498" y="234" width="320" height="376" rx="8" class="c-mask"/>
-          <rect x="498" y="234" width="320" height="376" rx="8" class="c-database er-table" data-animate="node" style="--step:3" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 506 234 H 810 A 8 8 0 0 1 818 242 V 264 H 498 V 242 A 8 8 0 0 1 506 234 Z"/>
-          <path class="er-table-cap" d="M 510 235.4 H 806" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(506 241) scale(0.875)">
+          <rect x="437" y="234" width="320" height="376" rx="8" class="c-mask"/>
+          <rect x="437" y="234" width="320" height="376" rx="8" class="c-database er-table" data-animate="node" style="--step:3" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 445 234 H 749 A 8 8 0 0 1 757 242 V 264 H 437 V 242 A 8 8 0 0 1 445 234 Z"/>
+          <path class="er-table-cap" d="M 449 235.4 H 745" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(445 241) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="658" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">事件</text>
-          <line x1="498" y1="264" x2="818" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="597" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">事件</text>
+          <line x1="437" y1="264" x2="757" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="498" y1="264" x2="818" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="264" x2="757" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="279" class="t-primary" font-size="11">schema_version</text>
-            <text data-detail="context" x="806" y="279" class="er-type" font-size="10.5" text-anchor="end">协议版本</text>
+            <text data-detail="context" x="479" y="279" class="t-primary" font-size="11">schema_version</text>
+            <text data-detail="context" x="745" y="279" class="er-type" font-size="10.5" text-anchor="end">协议版本</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="498" y1="284" x2="818" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="285" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="284" x2="757" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="285" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="299" class="t-primary" font-size="11">event_type</text>
-            <text data-detail="context" x="806" y="299" class="er-type" font-size="10.5" text-anchor="end">∈ 29 封闭词表</text>
+            <text data-detail="context" x="479" y="299" class="t-primary" font-size="11">event_type</text>
+            <text data-detail="context" x="745" y="299" class="er-type" font-size="10.5" text-anchor="end">∈ 29 封闭词表</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="498" y1="304" x2="818" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="304" x2="757" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="319" class="t-primary" font-size="11">hlc</text>
-            <text data-detail="context" x="806" y="319" class="er-type" font-size="10.5" text-anchor="end">混合逻辑时钟</text>
+            <text data-detail="context" x="479" y="319" class="t-primary" font-size="11">hlc</text>
+            <text data-detail="context" x="745" y="319" class="er-type" font-size="10.5" text-anchor="end">混合逻辑时钟</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="498" y1="324" x2="818" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="325" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="324" x2="757" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="325" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="339" class="t-primary" font-size="11">seq</text>
-            <text data-detail="context" x="806" y="339" class="er-type" font-size="10.5" text-anchor="end">分片内序号</text>
+            <text data-detail="context" x="479" y="339" class="t-primary" font-size="11">seq</text>
+            <text data-detail="context" x="745" y="339" class="er-type" font-size="10.5" text-anchor="end">分片内序号</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="498" y1="344" x2="818" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="344" x2="757" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="508" y="349" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="519" y="359" class="t-messagebus" font-size="9" font-weight="600">FK</text>
-            <text data-detail="context" x="540" y="359" class="t-primary" font-size="11">writer_id</text>
-            <text data-detail="context" x="806" y="359" class="er-type" font-size="10.5" text-anchor="end">写者</text>
+            <rect x="447" y="349" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text data-detail="context" x="458" y="359" class="t-messagebus" font-size="9" font-weight="600">FK</text>
+            <text data-detail="context" x="479" y="359" class="t-primary" font-size="11">writer_id</text>
+            <text data-detail="context" x="745" y="359" class="er-type" font-size="10.5" text-anchor="end">写者</text>
           </g>
           <g data-detail="context" data-er-row="5">
-            <line x1="498" y1="364" x2="818" y2="364" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="365" width="312" height="18" rx="4" class="er-zebra"/>
-            <rect x="508" y="369" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="519" y="379" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="540" y="379" class="t-primary er-name-pk" font-size="11">uuid_v7</text>
-            <text data-detail="context" x="806" y="379" class="er-type" font-size="10.5" text-anchor="end">唯一身份</text>
+            <line x1="437" y1="364" x2="757" y2="364" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="365" width="312" height="18" rx="4" class="er-zebra"/>
+            <rect x="447" y="369" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="458" y="379" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="479" y="379" class="t-primary er-name-pk" font-size="11">uuid_v7</text>
+            <text data-detail="context" x="745" y="379" class="er-type" font-size="10.5" text-anchor="end">唯一身份</text>
           </g>
           <g data-detail="context" data-er-row="6">
-            <line x1="498" y1="384" x2="818" y2="384" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="384" x2="757" y2="384" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="399" class="t-primary" font-size="11">intent</text>
-            <text data-detail="context" x="806" y="399" class="er-type" font-size="10.5" text-anchor="end">意图</text>
+            <text data-detail="context" x="479" y="399" class="t-primary" font-size="11">intent</text>
+            <text data-detail="context" x="745" y="399" class="er-type" font-size="10.5" text-anchor="end">意图</text>
           </g>
           <g data-detail="context" data-er-row="7">
-            <line x1="498" y1="404" x2="818" y2="404" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="405" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="404" x2="757" y2="404" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="405" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="419" class="t-primary" font-size="11">decision</text>
-            <text data-detail="context" x="806" y="419" class="er-type" font-size="10.5" text-anchor="end">决策</text>
+            <text data-detail="context" x="479" y="419" class="t-primary" font-size="11">decision</text>
+            <text data-detail="context" x="745" y="419" class="er-type" font-size="10.5" text-anchor="end">决策</text>
           </g>
           <g data-detail="context" data-er-row="8">
-            <line x1="498" y1="424" x2="818" y2="424" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="424" x2="757" y2="424" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="439" class="t-primary" font-size="11">prev_hash</text>
-            <text data-detail="context" x="806" y="439" class="er-type" font-size="10.5" text-anchor="end">前哈希链</text>
+            <text data-detail="context" x="479" y="439" class="t-primary" font-size="11">prev_hash</text>
+            <text data-detail="context" x="745" y="439" class="er-type" font-size="10.5" text-anchor="end">前哈希链</text>
           </g>
           <g data-detail="context" data-er-row="9">
-            <line x1="498" y1="444" x2="818" y2="444" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="445" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="444" x2="757" y2="444" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="445" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="459" class="t-primary" font-size="11">causal_parent_hlc</text>
-            <text data-detail="context" x="806" y="459" class="er-type" font-size="10.5" text-anchor="end">因果亲</text>
+            <text data-detail="context" x="479" y="459" class="t-primary" font-size="11">causal_parent_hlc</text>
+            <text data-detail="context" x="745" y="459" class="er-type" font-size="10.5" text-anchor="end">因果亲</text>
           </g>
           <g data-detail="context" data-er-row="10">
-            <line x1="498" y1="464" x2="818" y2="464" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="464" x2="757" y2="464" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="479" class="t-primary" font-size="11">approval_ref</text>
-            <text data-detail="context" x="806" y="479" class="er-type" font-size="10.5" text-anchor="end">审批引用</text>
+            <text data-detail="context" x="479" y="479" class="t-primary" font-size="11">approval_ref</text>
+            <text data-detail="context" x="745" y="479" class="er-type" font-size="10.5" text-anchor="end">审批引用</text>
           </g>
           <g data-detail="context" data-er-row="11">
-            <line x1="498" y1="484" x2="818" y2="484" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="485" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="484" x2="757" y2="484" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="485" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="499" class="t-primary" font-size="11">output_kind</text>
-            <text data-detail="context" x="806" y="499" class="er-type" font-size="10.5" text-anchor="end">产出类</text>
+            <text data-detail="context" x="479" y="499" class="t-primary" font-size="11">output_kind</text>
+            <text data-detail="context" x="745" y="499" class="er-type" font-size="10.5" text-anchor="end">产出类</text>
           </g>
           <g data-detail="context" data-er-row="12">
-            <line x1="498" y1="504" x2="818" y2="504" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="504" x2="757" y2="504" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="519" class="t-primary" font-size="11">call_id</text>
-            <text data-detail="context" x="806" y="519" class="er-type" font-size="10.5" text-anchor="end">配对键</text>
+            <text data-detail="context" x="479" y="519" class="t-primary" font-size="11">call_id</text>
+            <text data-detail="context" x="745" y="519" class="er-type" font-size="10.5" text-anchor="end">配对键</text>
           </g>
           <g data-detail="context" data-er-row="13">
-            <line x1="498" y1="524" x2="818" y2="524" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="525" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="524" x2="757" y2="524" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="525" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="539" class="t-primary" font-size="11">payload</text>
-            <text data-detail="context" x="806" y="539" class="er-type" font-size="10.5" text-anchor="end">载荷</text>
+            <text data-detail="context" x="479" y="539" class="t-primary" font-size="11">payload</text>
+            <text data-detail="context" x="745" y="539" class="er-type" font-size="10.5" text-anchor="end">载荷</text>
           </g>
           <g data-detail="context" data-er-row="14">
-            <line x1="498" y1="544" x2="818" y2="544" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="544" x2="757" y2="544" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="559" class="t-primary" font-size="11">output_hash</text>
-            <text data-detail="context" x="806" y="559" class="er-type" font-size="10.5" text-anchor="end">产出哈希</text>
+            <text data-detail="context" x="479" y="559" class="t-primary" font-size="11">output_hash</text>
+            <text data-detail="context" x="745" y="559" class="er-type" font-size="10.5" text-anchor="end">产出哈希</text>
           </g>
           <g data-detail="context" data-er-row="15">
-            <line x1="498" y1="564" x2="818" y2="564" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="502" y="565" width="312" height="18" rx="4" class="er-zebra"/>
+            <line x1="437" y1="564" x2="757" y2="564" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="441" y="565" width="312" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="540" y="579" class="t-primary" font-size="11">reason_code</text>
-            <text data-detail="context" x="806" y="579" class="er-type" font-size="10.5" text-anchor="end">理由码</text>
+            <text data-detail="context" x="479" y="579" class="t-primary" font-size="11">reason_code</text>
+            <text data-detail="context" x="745" y="579" class="er-type" font-size="10.5" text-anchor="end">理由码</text>
           </g>
           <g data-detail="context" data-er-row="16">
-            <line x1="498" y1="584" x2="818" y2="584" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="437" y1="584" x2="757" y2="584" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="540" y="599" class="t-primary" font-size="11">decision_source</text>
-            <text data-detail="context" x="806" y="599" class="er-type" font-size="10.5" text-anchor="end">决策来源</text>
+            <text data-detail="context" x="479" y="599" class="t-primary" font-size="11">decision_source</text>
+            <text data-detail="context" x="745" y="599" class="er-type" font-size="10.5" text-anchor="end">决策来源</text>
           </g>
         </g>
 
-        <g id="node-truth" data-node-id="truth" data-node-label="真值表裁决" tabindex="0" role="button" aria-label="聚焦真值表裁决，实体" aria-pressed="false" data-node-kind="database" data-node-tag="治理 · 报/派/verdict" data-node-context="实体" class="er-hue-messagebus">
+        <g id="node-truth" data-node-id="truth" data-node-label="真值表裁决" tabindex="0" role="button" aria-label="聚焦真值表裁决，实体" aria-pressed="false" data-node-kind="database" data-node-tag="治理 · 报/派/verdict" data-node-context="实体" class="er-hue-security">
           <title>真值表裁决 · 实体 · 治理 · 报/派/verdict</title>
-          <rect x="1424" y="234" width="280" height="136" rx="8" class="c-mask"/>
-          <rect x="1424" y="234" width="280" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:7" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1432 234 H 1696 A 8 8 0 0 1 1704 242 V 264 H 1424 V 242 A 8 8 0 0 1 1432 234 Z"/>
-          <path class="er-table-cap" d="M 1436 235.4 H 1692" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1432 241) scale(0.875)">
+          <rect x="1279" y="234" width="280" height="136" rx="8" class="c-mask"/>
+          <rect x="1279" y="234" width="280" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:7" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1287 234 H 1551 A 8 8 0 0 1 1559 242 V 264 H 1279 V 242 A 8 8 0 0 1 1287 234 Z"/>
+          <path class="er-table-cap" d="M 1291 235.4 H 1547" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1287 241) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1564" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">真值表裁决</text>
-          <line x1="1424" y1="264" x2="1704" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1419" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">真值表裁决</text>
+          <line x1="1279" y1="264" x2="1559" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1424" y1="264" x2="1704" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="264" x2="1559" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="279" class="t-primary" font-size="11">报</text>
-            <text data-detail="context" x="1692" y="279" class="er-type" font-size="10.5" text-anchor="end">user_reported（每报必落）</text>
+            <text data-detail="context" x="1321" y="279" class="t-primary" font-size="11">报</text>
+            <text data-detail="context" x="1547" y="279" class="er-type" font-size="10.5" text-anchor="end">user_reported（每报必落）</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1424" y1="284" x2="1704" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="285" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="1279" y1="284" x2="1559" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="285" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1466" y="299" class="t-primary" font-size="11">派</text>
-            <text data-detail="context" x="1692" y="299" class="er-type" font-size="10.5" text-anchor="end">handoff → 调查 worker</text>
+            <text data-detail="context" x="1321" y="299" class="t-primary" font-size="11">派</text>
+            <text data-detail="context" x="1547" y="299" class="er-type" font-size="10.5" text-anchor="end">handoff → 调查 worker</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1424" y1="304" x2="1704" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="304" x2="1559" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="319" class="t-primary" font-size="11">verdict</text>
-            <text data-detail="context" x="1692" y="319" class="er-type" font-size="10.5" text-anchor="end">调查自标</text>
+            <text data-detail="context" x="1321" y="319" class="t-primary" font-size="11">verdict</text>
+            <text data-detail="context" x="1547" y="319" class="er-type" font-size="10.5" text-anchor="end">调查自标</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1424" y1="324" x2="1704" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="325" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="1279" y1="324" x2="1559" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="325" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1466" y="339" class="t-primary" font-size="11">警告</text>
-            <text data-detail="context" x="1692" y="339" class="er-type" font-size="10.5" text-anchor="end">2001 未验证 / 2002 分歧</text>
+            <text data-detail="context" x="1321" y="339" class="t-primary" font-size="11">警告</text>
+            <text data-detail="context" x="1547" y="339" class="er-type" font-size="10.5" text-anchor="end">2001 未验证 / 2002 分歧</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="1424" y1="344" x2="1704" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="344" x2="1559" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="359" class="t-primary" font-size="11">阻断</text>
-            <text data-detail="context" x="1692" y="359" class="er-type" font-size="10.5" text-anchor="end">blocking_triggered · 2004</text>
+            <text data-detail="context" x="1321" y="359" class="t-primary" font-size="11">阻断</text>
+            <text data-detail="context" x="1547" y="359" class="er-type" font-size="10.5" text-anchor="end">blocking_triggered · 2004</text>
           </g>
         </g>
 
-        <g id="node-files" data-node-id="files" data-node-label="项目文件" tabindex="0" role="button" aria-label="聚焦项目文件，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 内容存储" data-node-context="实体" class="er-hue-security">
+        <g id="node-draft" data-node-id="draft" data-node-label="事件草案" tabindex="0" role="button" aria-label="聚焦事件草案，实体" aria-pressed="false" data-node-kind="database" data-node-tag="未落盘 · 生成型载体" data-node-context="实体" class="er-hue-database">
+          <title>事件草案 · 实体 · 未落盘 · 生成型载体</title>
+          <rect x="1655" y="234" width="300" height="236" rx="8" class="c-mask"/>
+          <rect x="1655" y="234" width="300" height="236" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1663 234 H 1947 A 8 8 0 0 1 1955 242 V 264 H 1655 V 242 A 8 8 0 0 1 1663 234 Z"/>
+          <path class="er-table-cap" d="M 1667 235.4 H 1943" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1663 241) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1805" y="253" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">事件草案</text>
+          <line x1="1655" y1="264" x2="1955" y2="264" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="1655" y1="264" x2="1955" y2="264" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1697" y="279" class="t-primary" font-size="11">event_type / writer_id</text>
+            <text data-detail="context" x="1943" y="279" class="er-type" font-size="10.5" text-anchor="end">类型与写者</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="1655" y1="284" x2="1955" y2="284" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1659" y="285" width="292" height="18" rx="4" class="er-zebra"/>
+            <rect x="1665" y="289" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1676" y="299" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="1697" y="299" class="t-primary er-name-pk" font-size="11">uuid_v7</text>
+            <text data-detail="context" x="1943" y="299" class="er-type" font-size="10.5" text-anchor="end">唯一身份（先定）</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="1655" y1="304" x2="1955" y2="304" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1697" y="319" class="t-primary" font-size="11">intent / decision</text>
+            <text data-detail="context" x="1943" y="319" class="er-type" font-size="10.5" text-anchor="end">意图与决策</text>
+          </g>
+          <g data-detail="context" data-er-row="3">
+            <line x1="1655" y1="324" x2="1955" y2="324" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1659" y="325" width="292" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1697" y="339" class="t-primary" font-size="11">call_id / approval_ref</text>
+            <text data-detail="context" x="1943" y="339" class="er-type" font-size="10.5" text-anchor="end">配对与审批引用</text>
+          </g>
+          <g data-detail="context" data-er-row="4">
+            <line x1="1655" y1="344" x2="1955" y2="344" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1697" y="359" class="t-primary" font-size="11">payload</text>
+            <text data-detail="context" x="1943" y="359" class="er-type" font-size="10.5" text-anchor="end">载荷</text>
+          </g>
+          <g data-detail="context" data-er-row="5">
+            <line x1="1655" y1="364" x2="1955" y2="364" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1659" y="365" width="292" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1697" y="379" class="t-primary" font-size="11">input_hash</text>
+            <text data-detail="context" x="1943" y="379" class="er-type" font-size="10.5" text-anchor="end">视图指纹（生成型）</text>
+          </g>
+          <g data-detail="context" data-er-row="6">
+            <line x1="1655" y1="384" x2="1955" y2="384" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1697" y="399" class="t-primary" font-size="11">model</text>
+            <text data-detail="context" x="1943" y="399" class="er-type" font-size="10.5" text-anchor="end">模型（生成型）</text>
+          </g>
+          <g data-detail="context" data-er-row="7">
+            <line x1="1655" y1="404" x2="1955" y2="404" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1659" y="405" width="292" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1697" y="419" class="t-primary" font-size="11">prompt_version</text>
+            <text data-detail="context" x="1943" y="419" class="er-type" font-size="10.5" text-anchor="end">版本（生成型）</text>
+          </g>
+          <g data-detail="context" data-er-row="8">
+            <line x1="1655" y1="424" x2="1955" y2="424" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1697" y="439" class="t-primary" font-size="11">output_hash</text>
+            <text data-detail="context" x="1943" y="439" class="er-type" font-size="10.5" text-anchor="end">产出哈希（生成型）</text>
+          </g>
+          <g data-detail="context" data-er-row="9">
+            <line x1="1655" y1="444" x2="1955" y2="444" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1659" y="445" width="292" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1697" y="459" class="t-primary" font-size="11">thinking_ref</text>
+            <text data-detail="context" x="1943" y="459" class="er-type" font-size="10.5" text-anchor="end">思考引用（可空）</text>
+          </g>
+        </g>
+
+        <g id="node-files" data-node-id="files" data-node-label="项目文件" tabindex="0" role="button" aria-label="聚焦项目文件，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 内容存储" data-node-context="实体" class="er-hue-frontend">
           <title>项目文件 · 实体 · 底座 · 内容存储</title>
           <rect x="42" y="668" width="280" height="96" rx="8" class="c-mask"/>
           <rect x="42" y="668" width="280" height="96" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
@@ -5868,230 +6010,401 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           </g>
         </g>
 
-        <g id="node-gittree" data-node-id="gittree" data-node-label="git 树" tabindex="0" role="button" aria-label="聚焦git 树，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 语义提交" data-node-context="实体" class="er-hue-database">
+        <g id="node-gittree" data-node-id="gittree" data-node-label="git 树" tabindex="0" role="button" aria-label="聚焦git 树，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 语义提交" data-node-context="实体" class="er-hue-backend">
           <title>git 树 · 实体 · 底座 · 语义提交</title>
-          <rect x="493" y="668" width="330" height="156" rx="8" class="c-mask"/>
-          <rect x="493" y="668" width="330" height="156" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 501 668 H 815 A 8 8 0 0 1 823 676 V 698 H 493 V 676 A 8 8 0 0 1 501 668 Z"/>
-          <path class="er-table-cap" d="M 505 669.4 H 811" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(501 675) scale(0.875)">
+          <rect x="432" y="668" width="330" height="216" rx="8" class="c-mask"/>
+          <rect x="432" y="668" width="330" height="216" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 440 668 H 754 A 8 8 0 0 1 762 676 V 698 H 432 V 676 A 8 8 0 0 1 440 668 Z"/>
+          <path class="er-table-cap" d="M 444 669.4 H 750" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(440 675) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="658" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">git 树</text>
-          <line x1="493" y1="698" x2="823" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="597" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">git 树</text>
+          <line x1="432" y1="698" x2="762" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="493" y1="698" x2="823" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="432" y1="698" x2="762" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="535" y="713" class="t-primary" font-size="11">语义提交</text>
-            <text data-detail="context" x="811" y="713" class="er-type" font-size="10.5" text-anchor="end">语义边界</text>
+            <text data-detail="context" x="474" y="713" class="t-primary" font-size="11">语义提交</text>
+            <text data-detail="context" x="750" y="713" class="er-type" font-size="10.5" text-anchor="end">语义边界</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="493" y1="718" x2="823" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="497" y="719" width="322" height="18" rx="4" class="er-zebra"/>
+            <line x1="432" y1="718" x2="762" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="436" y="719" width="322" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="535" y="733" class="t-primary" font-size="11">trailer·序与身</text>
-            <text data-detail="context" x="811" y="733" class="er-type" font-size="10.5" text-anchor="end">Event-Seq / Event-Uuid</text>
+            <text data-detail="context" x="474" y="733" class="t-primary" font-size="11">trailer·序与身</text>
+            <text data-detail="context" x="750" y="733" class="er-type" font-size="10.5" text-anchor="end">Event-Seq / Event-Uuid</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="493" y1="738" x2="823" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="432" y1="738" x2="762" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="535" y="753" class="t-primary" font-size="11">trailer·写者与注</text>
-            <text data-detail="context" x="811" y="753" class="er-type" font-size="10.5" text-anchor="end">Event-Writer / Event-Note</text>
+            <text data-detail="context" x="474" y="753" class="t-primary" font-size="11">trailer·写者与注</text>
+            <text data-detail="context" x="750" y="753" class="er-type" font-size="10.5" text-anchor="end">Event-Writer / Event-Note</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="493" y1="758" x2="823" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="497" y="759" width="322" height="18" rx="4" class="er-zebra"/>
+            <line x1="432" y1="758" x2="762" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="436" y="759" width="322" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="535" y="773" class="t-primary" font-size="11">trailer·外注</text>
-            <text data-detail="context" x="811" y="773" class="er-type" font-size="10.5" text-anchor="end">X-Note</text>
+            <text data-detail="context" x="474" y="773" class="t-primary" font-size="11">trailer·外注</text>
+            <text data-detail="context" x="750" y="773" class="er-type" font-size="10.5" text-anchor="end">X-Note</text>
           </g>
           <g data-detail="context" data-er-row="4">
-            <line x1="493" y1="778" x2="823" y2="778" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="432" y1="778" x2="762" y2="778" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="535" y="793" class="t-primary" font-size="11">锚点</text>
-            <text data-detail="context" x="811" y="793" class="er-type" font-size="10.5" text-anchor="end">(seq, uuid_v7)</text>
+            <text data-detail="context" x="474" y="793" class="t-primary" font-size="11">锚点</text>
+            <text data-detail="context" x="750" y="793" class="er-type" font-size="10.5" text-anchor="end">(seq, uuid_v7)</text>
           </g>
           <g data-detail="context" data-er-row="5">
-            <line x1="493" y1="798" x2="823" y2="798" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="497" y="799" width="322" height="18" rx="4" class="er-zebra"/>
+            <line x1="432" y1="798" x2="762" y2="798" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="436" y="799" width="322" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="535" y="813" class="t-primary" font-size="11">合并</text>
-            <text data-detail="context" x="811" y="813" class="er-type" font-size="10.5" text-anchor="end">union（行级）</text>
+            <text data-detail="context" x="474" y="813" class="t-primary" font-size="11">提交回执·哈希</text>
+            <text data-detail="context" x="750" y="813" class="er-type" font-size="10.5" text-anchor="end">commit_hash</text>
+          </g>
+          <g data-detail="context" data-er-row="6">
+            <line x1="432" y1="818" x2="762" y2="818" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="474" y="833" class="t-primary" font-size="11">提交回执·锚点</text>
+            <text data-detail="context" x="750" y="833" class="er-type" font-size="10.5" text-anchor="end">event_seq / event_uuid</text>
+          </g>
+          <g data-detail="context" data-er-row="7">
+            <line x1="432" y1="838" x2="762" y2="838" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="436" y="839" width="322" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="474" y="853" class="t-primary" font-size="11">提交回执·计数</text>
+            <text data-detail="context" x="750" y="853" class="er-type" font-size="10.5" text-anchor="end">event_count / total_events</text>
+          </g>
+          <g data-detail="context" data-er-row="8">
+            <line x1="432" y1="858" x2="762" y2="858" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="474" y="873" class="t-primary" font-size="11">合并</text>
+            <text data-detail="context" x="750" y="873" class="er-type" font-size="10.5" text-anchor="end">union（行级）</text>
           </g>
         </g>
 
-        <g id="node-chain" data-node-id="chain" data-node-label="事件链" tabindex="0" role="button" aria-label="聚焦事件链，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 事件存储" data-node-context="实体" class="er-hue-frontend">
+        <g id="node-chain" data-node-id="chain" data-node-label="事件链" tabindex="0" role="button" aria-label="聚焦事件链，实体" aria-pressed="false" data-node-kind="database" data-node-tag="底座 · 事件存储" data-node-context="实体" class="er-hue-cloud">
           <title>事件链 · 实体 · 底座 · 事件存储</title>
-          <rect x="1018" y="668" width="310" height="116" rx="8" class="c-mask"/>
-          <rect x="1018" y="668" width="310" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:11" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1026 668 H 1320 A 8 8 0 0 1 1328 676 V 698 H 1018 V 676 A 8 8 0 0 1 1026 668 Z"/>
-          <path class="er-table-cap" d="M 1030 669.4 H 1316" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1026 675) scale(0.875)">
+          <rect x="873" y="668" width="310" height="116" rx="8" class="c-mask"/>
+          <rect x="873" y="668" width="310" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:11" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 881 668 H 1175 A 8 8 0 0 1 1183 676 V 698 H 873 V 676 A 8 8 0 0 1 881 668 Z"/>
+          <path class="er-table-cap" d="M 885 669.4 H 1171" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(881 675) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1173" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">事件链</text>
-          <line x1="1018" y1="698" x2="1328" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1028" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">事件链</text>
+          <line x1="873" y1="698" x2="1183" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1018" y1="698" x2="1328" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="873" y1="698" x2="1183" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="1028" y="703" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1039" y="713" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="1060" y="713" class="t-primary er-name-pk" font-size="11">shard</text>
-            <text data-detail="context" x="1316" y="713" class="er-type" font-size="10.5" text-anchor="end">events/&lt;writer_id&gt;.jsonl</text>
+            <rect x="883" y="703" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="894" y="713" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="915" y="713" class="t-primary er-name-pk" font-size="11">shard</text>
+            <text data-detail="context" x="1171" y="713" class="er-type" font-size="10.5" text-anchor="end">events/&lt;writer_id&gt;.jsonl</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1018" y1="718" x2="1328" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1022" y="719" width="302" height="18" rx="4" class="er-zebra"/>
+            <line x1="873" y1="718" x2="1183" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="877" y="719" width="302" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1060" y="733" class="t-primary" font-size="11">形态</text>
-            <text data-detail="context" x="1316" y="733" class="er-type" font-size="10.5" text-anchor="end">追加式 append-only</text>
+            <text data-detail="context" x="915" y="733" class="t-primary" font-size="11">形态</text>
+            <text data-detail="context" x="1171" y="733" class="er-type" font-size="10.5" text-anchor="end">追加式 append-only</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1018" y1="738" x2="1328" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="873" y1="738" x2="1183" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1060" y="753" class="t-primary" font-size="11">成链</text>
-            <text data-detail="context" x="1316" y="753" class="er-type" font-size="10.5" text-anchor="end">prev_hash（JCS sha256）</text>
+            <text data-detail="context" x="915" y="753" class="t-primary" font-size="11">成链</text>
+            <text data-detail="context" x="1171" y="753" class="er-type" font-size="10.5" text-anchor="end">prev_hash（JCS sha256）</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1018" y1="758" x2="1328" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1022" y="759" width="302" height="18" rx="4" class="er-zebra"/>
+            <line x1="873" y1="758" x2="1183" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="877" y="759" width="302" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1060" y="773" class="t-primary" font-size="11">全序</text>
-            <text data-detail="context" x="1316" y="773" class="er-type" font-size="10.5" text-anchor="end">wall_ms · logical · writer_id · seq</text>
+            <text data-detail="context" x="915" y="773" class="t-primary" font-size="11">全序</text>
+            <text data-detail="context" x="1171" y="773" class="er-type" font-size="10.5" text-anchor="end">wall_ms · logical · writer_id · seq</text>
           </g>
         </g>
 
-        <g id="node-session" data-node-id="session" data-node-label="会话身份" tabindex="0" role="button" aria-label="聚焦会话身份，实体" aria-pressed="false" data-node-kind="database" data-node-tag="身份" data-node-context="实体" class="er-hue-backend">
+        <g id="node-session" data-node-id="session" data-node-label="会话身份" tabindex="0" role="button" aria-label="聚焦会话身份，实体" aria-pressed="false" data-node-kind="database" data-node-tag="身份" data-node-context="实体" class="er-hue-messagebus">
           <title>会话身份 · 实体 · 身份</title>
-          <rect x="1424" y="668" width="280" height="116" rx="8" class="c-mask"/>
-          <rect x="1424" y="668" width="280" height="116" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
-          <path class="er-table-header" d="M 1432 668 H 1696 A 8 8 0 0 1 1704 676 V 698 H 1424 V 676 A 8 8 0 0 1 1432 668 Z"/>
-          <path class="er-table-cap" d="M 1436 669.4 H 1692" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1432 675) scale(0.875)">
+          <rect x="1279" y="668" width="280" height="136" rx="8" class="c-mask"/>
+          <rect x="1279" y="668" width="280" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1287 668 H 1551 A 8 8 0 0 1 1559 676 V 698 H 1279 V 676 A 8 8 0 0 1 1287 668 Z"/>
+          <path class="er-table-cap" d="M 1291 669.4 H 1547" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1287 675) scale(0.875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1564" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">会话身份</text>
-          <line x1="1424" y1="698" x2="1704" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
+          <text data-node-label="" x="1419" y="687" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">会话身份</text>
+          <line x1="1279" y1="698" x2="1559" y2="698" class="c-grid er-header-rule" stroke-width="1"/>
           <g data-detail="context" data-er-row="0">
-            <line x1="1424" y1="698" x2="1704" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="698" x2="1559" y2="698" class="c-grid er-row-rule" stroke-width="0.5"/>
 
-            <rect x="1434" y="703" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1445" y="713" class="t-database" font-size="9" font-weight="600">PK</text>
-            <text data-detail="context" x="1466" y="713" class="t-primary er-name-pk" font-size="11">session_id</text>
-            <text data-detail="context" x="1692" y="713" class="er-type" font-size="10.5" text-anchor="end">会话</text>
+            <rect x="1289" y="703" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1300" y="713" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="1321" y="713" class="t-primary er-name-pk" font-size="11">session_id</text>
+            <text data-detail="context" x="1547" y="713" class="er-type" font-size="10.5" text-anchor="end">会话</text>
           </g>
           <g data-detail="context" data-er-row="1">
-            <line x1="1424" y1="718" x2="1704" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="719" width="272" height="18" rx="4" class="er-zebra"/>
-            <rect x="1434" y="723" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="1445" y="733" class="t-muted" font-size="9" font-weight="600">UK</text>
-            <text data-detail="context" x="1466" y="733" class="t-primary" font-size="11">writer_id</text>
-            <text data-detail="context" x="1692" y="733" class="er-type" font-size="10.5" text-anchor="end">写者</text>
+            <line x1="1279" y1="718" x2="1559" y2="718" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="719" width="272" height="18" rx="4" class="er-zebra"/>
+            <rect x="1289" y="723" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text data-detail="context" x="1300" y="733" class="t-muted" font-size="9" font-weight="600">UK</text>
+            <text data-detail="context" x="1321" y="733" class="t-primary" font-size="11">writer_id</text>
+            <text data-detail="context" x="1547" y="733" class="er-type" font-size="10.5" text-anchor="end">写者</text>
           </g>
           <g data-detail="context" data-er-row="2">
-            <line x1="1424" y1="738" x2="1704" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <line x1="1279" y1="738" x2="1559" y2="738" class="c-grid er-row-rule" stroke-width="0.5"/>
 
 
-            <text data-detail="context" x="1466" y="753" class="t-primary" font-size="11">unit_id</text>
-            <text data-detail="context" x="1692" y="753" class="er-type" font-size="10.5" text-anchor="end">治理单元</text>
+            <text data-detail="context" x="1321" y="753" class="t-primary" font-size="11">unit_id</text>
+            <text data-detail="context" x="1547" y="753" class="er-type" font-size="10.5" text-anchor="end">治理单元</text>
           </g>
           <g data-detail="context" data-er-row="3">
-            <line x1="1424" y1="758" x2="1704" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
-            <rect x="1428" y="759" width="272" height="18" rx="4" class="er-zebra"/>
+            <line x1="1279" y1="758" x2="1559" y2="758" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1283" y="759" width="272" height="18" rx="4" class="er-zebra"/>
 
-            <text data-detail="context" x="1466" y="773" class="t-primary" font-size="11">batch_id</text>
-            <text data-detail="context" x="1692" y="773" class="er-type" font-size="10.5" text-anchor="end">批次</text>
+            <text data-detail="context" x="1321" y="773" class="t-primary" font-size="11">batch_id</text>
+            <text data-detail="context" x="1547" y="773" class="er-type" font-size="10.5" text-anchor="end">批次</text>
+          </g>
+          <g data-detail="context" data-er-row="4">
+            <line x1="1279" y1="778" x2="1559" y2="778" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1321" y="793" class="t-primary" font-size="11">slider</text>
+            <text data-detail="context" x="1547" y="793" class="er-type" font-size="10.5" text-anchor="end">滑窗档</text>
+          </g>
+        </g>
+
+        <g id="node-replay" data-node-id="replay" data-node-label="重放发现" tabindex="0" role="button" aria-label="聚焦重放发现，实体" aria-pressed="false" data-node-kind="database" data-node-tag="治理 · 复刻校验" data-node-context="实体" class="er-hue-security">
+          <title>重放发现 · 实体 · 治理 · 复刻校验</title>
+          <rect x="888" y="942" width="280" height="136" rx="8" class="c-mask"/>
+          <rect x="888" y="942" width="280" height="136" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 896 942 H 1160 A 8 8 0 0 1 1168 950 V 972 H 888 V 950 A 8 8 0 0 1 896 942 Z"/>
+          <path class="er-table-cap" d="M 900 943.4 H 1156" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(896 949) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1028" y="961" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">重放发现</text>
+          <line x1="888" y1="972" x2="1168" y2="972" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="888" y1="972" x2="1168" y2="972" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="930" y="987" class="t-primary" font-size="11">重复</text>
+            <text data-detail="context" x="1156" y="987" class="er-type" font-size="10.5" text-anchor="end">duplicate · 3004</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="888" y1="992" x2="1168" y2="992" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="892" y="993" width="272" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="930" y="1007" class="t-primary" font-size="11">冲突</text>
+            <text data-detail="context" x="1156" y="1007" class="er-type" font-size="10.5" text-anchor="end">id_conflict · 3005</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="888" y1="1012" x2="1168" y2="1012" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="930" y="1027" class="t-primary" font-size="11">链断</text>
+            <text data-detail="context" x="1156" y="1027" class="er-type" font-size="10.5" text-anchor="end">chain_break</text>
+          </g>
+          <g data-detail="context" data-er-row="3">
+            <line x1="888" y1="1032" x2="1168" y2="1032" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="892" y="1033" width="272" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="930" y="1047" class="t-primary" font-size="11">撕裂尾</text>
+            <text data-detail="context" x="1156" y="1047" class="er-type" font-size="10.5" text-anchor="end">torn_tail · 4007</text>
+          </g>
+          <g data-detail="context" data-er-row="4">
+            <line x1="888" y1="1052" x2="1168" y2="1052" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="930" y="1067" class="t-primary" font-size="11">纪律</text>
+            <text data-detail="context" x="1156" y="1067" class="er-type" font-size="10.5" text-anchor="end">不许直改盘上历史</text>
+          </g>
+        </g>
+
+        <g id="node-unit" data-node-id="unit" data-node-label="治理单元" tabindex="0" role="button" aria-label="聚焦治理单元，实体" aria-pressed="false" data-node-kind="database" data-node-tag="生命周期" data-node-context="实体" class="er-hue-database">
+          <title>治理单元 · 实体 · 生命周期</title>
+          <rect x="1289" y="942" width="260" height="96" rx="8" class="c-mask"/>
+          <rect x="1289" y="942" width="260" height="96" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1297 942 H 1541 A 8 8 0 0 1 1549 950 V 972 H 1289 V 950 A 8 8 0 0 1 1297 942 Z"/>
+          <path class="er-table-cap" d="M 1301 943.4 H 1537" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1297 949) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1419" y="961" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">治理单元</text>
+          <line x1="1289" y1="972" x2="1549" y2="972" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="1289" y1="972" x2="1549" y2="972" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+            <rect x="1299" y="977" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1310" y="987" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="1331" y="987" class="t-primary er-name-pk" font-size="11">unit_id</text>
+            <text data-detail="context" x="1537" y="987" class="er-type" font-size="10.5" text-anchor="end">身份（开时定）</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="1289" y1="992" x2="1549" y2="992" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1293" y="993" width="252" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1331" y="1007" class="t-primary" font-size="11">开</text>
+            <text data-detail="context" x="1537" y="1007" class="er-type" font-size="10.5" text-anchor="end">unit_opened · 4003</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="1289" y1="1012" x2="1549" y2="1012" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1331" y="1027" class="t-primary" font-size="11">闭</text>
+            <text data-detail="context" x="1537" y="1027" class="er-type" font-size="10.5" text-anchor="end">unit_closed · 4004</text>
+          </g>
+        </g>
+
+        <g id="node-batch" data-node-id="batch" data-node-label="批次" tabindex="0" role="button" aria-label="聚焦批次，实体" aria-pressed="false" data-node-kind="database" data-node-tag="生命周期" data-node-context="实体" class="er-hue-database">
+          <title>批次 · 实体 · 生命周期</title>
+          <rect x="1675" y="942" width="260" height="96" rx="8" class="c-mask"/>
+          <rect x="1675" y="942" width="260" height="96" rx="8" class="c-database er-table" data-animate="node" style="--step:12" stroke-width="1.2"/>
+          <path class="er-table-header" d="M 1683 942 H 1927 A 8 8 0 0 1 1935 950 V 972 H 1675 V 950 A 8 8 0 0 1 1683 942 Z"/>
+          <path class="er-table-cap" d="M 1687 943.4 H 1923" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1683 949) scale(0.875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1805" y="961" class="t-primary er-title" font-size="13" font-weight="700" text-anchor="middle">批次</text>
+          <line x1="1675" y1="972" x2="1935" y2="972" class="c-grid er-header-rule" stroke-width="1"/>
+          <g data-detail="context" data-er-row="0">
+            <line x1="1675" y1="972" x2="1935" y2="972" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+            <rect x="1685" y="977" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text data-detail="context" x="1696" y="987" class="t-database" font-size="9" font-weight="600">PK</text>
+            <text data-detail="context" x="1717" y="987" class="t-primary er-name-pk" font-size="11">batch_id</text>
+            <text data-detail="context" x="1923" y="987" class="er-type" font-size="10.5" text-anchor="end">身份（开时定）</text>
+          </g>
+          <g data-detail="context" data-er-row="1">
+            <line x1="1675" y1="992" x2="1935" y2="992" class="c-grid er-row-rule" stroke-width="0.5"/>
+            <rect x="1679" y="993" width="252" height="18" rx="4" class="er-zebra"/>
+
+            <text data-detail="context" x="1717" y="1007" class="t-primary" font-size="11">开</text>
+            <text data-detail="context" x="1923" y="1007" class="er-type" font-size="10.5" text-anchor="end">batch_opened · 4005</text>
+          </g>
+          <g data-detail="context" data-er-row="2">
+            <line x1="1675" y1="1012" x2="1935" y2="1012" class="c-grid er-row-rule" stroke-width="0.5"/>
+
+
+            <text data-detail="context" x="1717" y="1027" class="t-primary" font-size="11">闭</text>
+            <text data-detail="context" x="1923" y="1027" class="er-type" font-size="10.5" text-anchor="end">batch_closed · 4006</text>
           </g>
         </g>
 
         <!-- Relationship labels -->
-        <g data-detail="context" data-edge-from="user" data-edge-to="approval" data-edge-label="裁决 approve / deny" data-edge-key="0" data-edge-id="user_approval" data-er-ends="one many">
-          <rect x="793.74" y="58" width="116.02" height="14" rx="3" class="c-mask"/>
-          <text x="851.75" y="68" class="t-muted" font-size="9" text-anchor="middle">裁决 approve / deny</text>
+        <g data-detail="context" data-edge-from="user" data-edge-to="approval" data-edge-label="裁决" data-edge-key="0" data-edge-id="user_approval" data-er-ends="one many">
+          <rect x="753.59" y="66" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="769.75" y="76" class="t-muted" font-size="9" text-anchor="middle">裁决</text>
         </g>
         <g data-detail="context" data-edge-from="intermediary" data-edge-to="view" data-edge-label="装配 · input_hash 锚" data-edge-key="1" data-edge-id="intermediary_view" data-er-ends="one">
           <rect x="46.400000000000006" y="198" width="121.6" height="14" rx="3" class="c-mask"/>
           <text x="107.2" y="208" class="t-muted" font-size="9" text-anchor="middle">装配 · input_hash 锚</text>
         </g>
-        <g data-detail="context" data-edge-from="intermediary" data-edge-to="event" data-edge-label="产出 1 · 3 · 3002" data-edge-key="2" data-edge-id="intermediary_event" data-er-ends="one many">
-          <rect x="370.57" y="394" width="104.86" height="14" rx="3" class="c-mask"/>
-          <text x="423" y="404" class="t-muted" font-size="9" text-anchor="middle">产出 1 · 3 · 3002</text>
+        <g data-detail="context" data-edge-from="intermediary" data-edge-to="event" data-edge-label="产出" data-edge-key="2" data-edge-id="intermediary_event" data-er-ends="one many">
+          <rect x="376.34" y="402" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="392.5" y="412" class="t-muted" font-size="9" text-anchor="middle">产出</text>
         </g>
         <g data-detail="context" data-edge-from="intermediary" data-edge-to="worker" data-edge-label="委派 handoff · 4010" data-edge-key="3" data-edge-id="intermediary_worker" data-er-ends="one many">
-          <rect x="365.49" y="76" width="116.02" height="14" rx="3" class="c-mask"/>
-          <text x="423.5" y="86" class="t-muted" font-size="9" text-anchor="middle">委派 handoff · 4010</text>
+          <rect x="600.99" y="7" width="116.02" height="14" rx="3" class="c-mask"/>
+          <text x="659" y="17" class="t-muted" font-size="9" text-anchor="middle">委派 handoff · 4010</text>
         </g>
         <g data-detail="context" data-edge-from="worker" data-edge-to="intermediary" data-edge-label="汇报 worker_report · 4011" data-edge-key="4" data-edge-id="worker_intermediary" data-er-ends="many one">
-          <rect x="838.5" y="40.75" width="149.5" height="14" rx="3" class="c-mask"/>
-          <text x="913.25" y="50.75" class="t-muted" font-size="9" text-anchor="middle">汇报 worker_report · 4011</text>
+          <rect x="404.5" y="7" width="149.5" height="14" rx="3" class="c-mask"/>
+          <text x="479.25" y="17" class="t-muted" font-size="9" text-anchor="middle">汇报 worker_report · 4011</text>
         </g>
         <g data-detail="context" data-edge-from="intermediary" data-edge-to="investigator" data-edge-label="派 · handoff 指向调查 worker" data-edge-key="5" data-edge-id="intermediary_investigator" data-er-ends="one many">
-          <rect x="874.38" y="7" width="166.24" height="14" rx="3" class="c-mask"/>
-          <text x="957.5" y="17" class="t-muted" font-size="9" text-anchor="middle">派 · handoff 指向调查 worker</text>
+          <rect x="771.38" y="7" width="166.24" height="14" rx="3" class="c-mask"/>
+          <text x="854.5" y="17" class="t-muted" font-size="9" text-anchor="middle">派 · handoff 指向调查 worker</text>
         </g>
         <g data-detail="context" data-edge-from="investigator" data-edge-to="truth" data-edge-label="verdict 自标" data-edge-key="6" data-edge-id="investigator_truth" data-er-ends="one many">
-          <rect x="1481.04" y="188" width="76.96" height="14" rx="3" class="c-mask"/>
-          <text x="1519.52" y="198" class="t-muted" font-size="9" text-anchor="middle">verdict 自标</text>
+          <rect x="1336.04" y="188" width="76.96" height="14" rx="3" class="c-mask"/>
+          <text x="1374.52" y="198" class="t-muted" font-size="9" text-anchor="middle">verdict 自标</text>
         </g>
         <g data-detail="context" data-edge-from="user" data-edge-to="truth" data-edge-label="报 user_reported · 覆盖 2005" data-edge-key="7" data-edge-id="user_truth" data-er-ends="one many">
-          <rect x="991.9999999999999" y="158.5" width="166.24" height="14" rx="3" class="c-mask"/>
-          <text x="1075.12" y="168.5" class="t-muted" font-size="9" text-anchor="middle">报 user_reported · 覆盖 2005</text>
+          <rect x="847" y="158.5" width="166.24" height="14" rx="3" class="c-mask"/>
+          <text x="930.12" y="168.5" class="t-muted" font-size="9" text-anchor="middle">报 user_reported · 覆盖 2005</text>
         </g>
-        <g data-detail="context" data-edge-from="approval" data-edge-to="event" data-edge-label="approval_ref 引用核验" data-edge-key="8" data-edge-id="approval_event" data-er-ends="many one">
-          <rect x="874.91" y="294" width="127.17999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="938.5" y="304" class="t-muted" font-size="9" text-anchor="middle">approval_ref 引用核验</text>
+        <g data-detail="context" data-edge-from="approval" data-edge-to="event" data-edge-label="引用核验" data-edge-key="8" data-edge-id="approval_event" data-er-ends="many one">
+          <rect x="808.18" y="294" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="835.5" y="304" class="t-muted" font-size="9" text-anchor="middle">引用核验</text>
         </g>
         <g data-detail="context" data-edge-from="truth" data-edge-to="event" data-edge-label="警告/阻断落盘 2001·2002·2004" data-edge-key="9" data-edge-id="truth_event" data-er-ends="one many">
-          <rect x="1227.7600000000002" y="379" width="166.24" height="14" rx="3" class="c-mask"/>
-          <text x="1310.88" y="389" class="t-muted" font-size="9" text-anchor="middle">警告/阻断落盘 2001·2002·2004</text>
+          <rect x="1082.7600000000002" y="380.5" width="166.24" height="14" rx="3" class="c-mask"/>
+          <text x="1165.88" y="390.5" class="t-muted" font-size="9" text-anchor="middle">警告/阻断落盘 2001·2002·2004</text>
         </g>
-        <g data-detail="context" data-edge-from="event" data-edge-to="chain" data-edge-label="追加 · prev_hash 成链" data-edge-key="10" data-edge-id="event_chain" data-er-ends="many one">
-          <rect x="846.41" y="414" width="127.17999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="910" y="424" class="t-muted" font-size="9" text-anchor="middle">追加 · prev_hash 成链</text>
+        <g data-detail="context" data-edge-from="event" data-edge-to="chain" data-edge-label="追加成链" data-edge-key="10" data-edge-id="event_chain" data-er-ends="many one">
+          <rect x="779.68" y="426" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="807" y="436" class="t-muted" font-size="9" text-anchor="middle">追加成链</text>
         </g>
         <g data-detail="context" data-edge-from="event" data-edge-to="session" data-edge-label="writer 绑定" data-edge-key="11" data-edge-id="event_session" data-er-ends="many one">
-          <rect x="1364.31" y="572" width="71.38" height="14" rx="3" class="c-mask"/>
-          <text x="1400" y="582" class="t-muted" font-size="9" text-anchor="middle">writer 绑定</text>
+          <rect x="1219.31" y="583" width="71.38" height="14" rx="3" class="c-mask"/>
+          <text x="1255" y="593" class="t-muted" font-size="9" text-anchor="middle">writer 绑定</text>
         </g>
-        <g data-detail="context" data-edge-from="gittree" data-edge-to="chain" data-edge-label="锚点回指 · trailer 五键" data-edge-key="12" data-edge-id="gittree_chain" data-er-ends="many one">
-          <rect x="851.33" y="718" width="138.34" height="14" rx="3" class="c-mask"/>
-          <text x="920.5" y="728" class="t-muted" font-size="9" text-anchor="middle">锚点回指 · trailer 五键</text>
+        <g data-detail="context" data-edge-from="gittree" data-edge-to="chain" data-edge-label="锚点回指" data-edge-key="12" data-edge-id="gittree_chain" data-er-ends="many one">
+          <rect x="782.18" y="748" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="809.5" y="758" class="t-muted" font-size="9" text-anchor="middle">锚点回指</text>
         </g>
-        <g data-detail="context" data-edge-from="gittree" data-edge-to="files" data-edge-label="语义提交含工作树" data-edge-key="13" data-edge-id="gittree_files" data-er-ends="one many">
-          <rect x="357.86" y="711" width="99.28" height="14" rx="3" class="c-mask"/>
-          <text x="407.5" y="721" class="t-muted" font-size="9" text-anchor="middle">语义提交含工作树</text>
+        <g data-detail="context" data-edge-from="gittree" data-edge-to="files" data-edge-label="工作树" data-edge-key="13" data-edge-id="gittree_files" data-er-ends="one many">
+          <rect x="355.26" y="726" width="43.48" height="14" rx="3" class="c-mask"/>
+          <text x="377" y="736" class="t-muted" font-size="9" text-anchor="middle">工作树</text>
         </g>
         <g data-detail="context" data-edge-from="view" data-edge-to="files" data-edge-label="选材 refs" data-edge-key="14" data-edge-id="view_files" data-er-ends="many">
           <rect x="115.77999999999999" y="522" width="60.22" height="14" rx="3" class="c-mask"/>
           <text x="145.89" y="532" class="t-muted" font-size="9" text-anchor="middle">选材 refs</text>
         </g>
+        <g data-detail="context" data-edge-from="intermediary" data-edge-to="model_api" data-edge-label="调用 · 凭据出网" data-edge-key="15" data-edge-id="intermediary_model" data-er-ends="one">
+          <rect x="1000.65" y="7" width="93.7" height="14" rx="3" class="c-mask"/>
+          <text x="1047.5" y="17" class="t-muted" font-size="9" text-anchor="middle">调用 · 凭据出网</text>
+        </g>
+        <g data-detail="context" data-edge-from="model_api" data-edge-to="draft" data-edge-label="生成响应" data-edge-key="16" data-edge-id="model_draft" data-er-ends="one many">
+          <rect x="1744.3600000000001" y="168" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="1771.68" y="178" class="t-muted" font-size="9" text-anchor="middle">生成响应</text>
+        </g>
+        <g data-detail="context" data-edge-from="draft" data-edge-to="event" data-edge-label="物化 · 补 hlc/seq/prev_hash" data-edge-key="17" data-edge-id="draft_event" data-er-ends="one">
+          <rect x="1464.3400000000001" y="380" width="160.66" height="14" rx="3" class="c-mask"/>
+          <text x="1544.67" y="390" class="t-muted" font-size="9" text-anchor="middle">物化 · 补 hlc/seq/prev_hash</text>
+        </g>
+        <g data-detail="context" data-edge-from="unit" data-edge-to="session" data-edge-label="绑定" data-edge-key="18" data-edge-id="unit_session" data-er-ends="one many">
+          <rect x="1380.6799999999998" y="866" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="1396.84" y="876" class="t-muted" font-size="9" text-anchor="middle">绑定</text>
+        </g>
+        <g data-detail="context" data-edge-from="batch" data-edge-to="session" data-edge-label="绑定" data-edge-key="19" data-edge-id="batch_session" data-er-ends="one many">
+          <rect x="1600.84" y="843" width="32.32" height="14" rx="3" class="c-mask"/>
+          <text x="1617" y="853" class="t-muted" font-size="9" text-anchor="middle">绑定</text>
+        </g>
+        <g data-detail="context" data-edge-from="chain" data-edge-to="replay" data-edge-label="复刻校验" data-edge-key="20" data-edge-id="chain_replay" data-er-ends="one many">
+          <rect x="967.3599999999999" y="856" width="54.64" height="14" rx="3" class="c-mask"/>
+          <text x="994.68" y="866" class="t-muted" font-size="9" text-anchor="middle">复刻校验</text>
+        </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="24" y="846" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="pk" data-legend-x="24" data-legend-baseline="866" data-legend-width="65">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="主键" x="18" y="851" width="77" height="22" rx="11"/><rect x="24" y="856" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text x="35" y="866" class="t-database" text-anchor="middle" font-size="9" font-weight="600">PK</text>
-            <text x="54" y="866" class="t-primary" font-size="12" font-weight="600">主键</text>
+          <text x="24" y="1100" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="pk" data-legend-x="24" data-legend-baseline="1120" data-legend-width="65">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="主键" x="18" y="1105" width="77" height="22" rx="11"/><rect x="24" y="1110" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="pk"/><text x="35" y="1120" class="t-database" text-anchor="middle" font-size="9" font-weight="600">PK</text>
+            <text x="54" y="1120" class="t-primary" font-size="12" font-weight="600">主键</text>
           </g>
-          <g data-legend-semantic-kind="fk" data-legend-x="111" data-legend-baseline="866" data-legend-width="65">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="外键" x="105" y="851" width="77" height="22" rx="11"/><rect x="111" y="856" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text x="122" y="866" class="t-messagebus" text-anchor="middle" font-size="9" font-weight="600">FK</text>
-            <text x="141" y="866" class="t-primary" font-size="12" font-weight="600">外键</text>
+          <g data-legend-semantic-kind="fk" data-legend-x="111" data-legend-baseline="1120" data-legend-width="65">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="外键" x="105" y="1105" width="77" height="22" rx="11"/><rect x="111" y="1110" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="fk"/><text x="122" y="1120" class="t-messagebus" text-anchor="middle" font-size="9" font-weight="600">FK</text>
+            <text x="141" y="1120" class="t-primary" font-size="12" font-weight="600">外键</text>
           </g>
-          <g data-legend-semantic-kind="uk" data-legend-x="198" data-legend-baseline="866" data-legend-width="83">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="唯一键" x="192" y="851" width="95" height="22" rx="11"/><rect x="198" y="856" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text x="209" y="866" class="t-muted" text-anchor="middle" font-size="9" font-weight="600">UK</text>
-            <text x="228" y="866" class="t-primary" font-size="12" font-weight="600">唯一键</text>
+          <g data-legend-semantic-kind="uk" data-legend-x="198" data-legend-baseline="1120" data-legend-width="83">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="唯一键" x="192" y="1105" width="95" height="22" rx="11"/><rect x="198" y="1110" width="22" height="13" rx="3" class="er-key-badge" data-er-badge="uk"/><text x="209" y="1120" class="t-muted" text-anchor="middle" font-size="9" font-weight="600">UK</text>
+            <text x="228" y="1120" class="t-primary" font-size="12" font-weight="600">唯一键</text>
           </g>
-          <g data-legend-semantic-kind="one" data-legend-x="303" data-legend-baseline="866" data-legend-width="66">
-            <line x1="299" y1="854" x2="299" y2="870" class="er-legend-divider" stroke-width="1"/><rect class="er-legend-hit" tabindex="0" role="img" aria-label="一" x="307" y="851" width="68" height="22" rx="11"/><line x1="313" y1="862" x2="341" y2="862" class="er-legend-route" stroke-width="1.5"/><line x1="341" y1="855" x2="341" y2="869" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(319 854)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 17 1 L 17 15"/></g>
-            <text x="351" y="866" class="t-primary" font-size="12" font-weight="600">一</text>
+          <g data-legend-semantic-kind="one" data-legend-x="303" data-legend-baseline="1120" data-legend-width="66">
+            <line x1="299" y1="1108" x2="299" y2="1124" class="er-legend-divider" stroke-width="1"/><rect class="er-legend-hit" tabindex="0" role="img" aria-label="一" x="307" y="1105" width="68" height="22" rx="11"/><line x1="313" y1="1116" x2="341" y2="1116" class="er-legend-route" stroke-width="1.5"/><line x1="341" y1="1109" x2="341" y2="1123" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(319 1108)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 17 1 L 17 15"/></g>
+            <text x="351" y="1120" class="t-primary" font-size="12" font-weight="600">一</text>
           </g>
-          <g data-legend-semantic-kind="many" data-legend-x="391" data-legend-baseline="866" data-legend-width="56">
-            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="多" x="385" y="851" width="68" height="22" rx="11"/><line x1="391" y1="862" x2="419" y2="862" class="er-legend-route" stroke-width="1.5"/><line x1="419" y1="855" x2="419" y2="869" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(397 854)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 8 8 L 22 1 M 8 8 L 22 8 M 8 8 L 22 15"/></g>
-            <text x="429" y="866" class="t-primary" font-size="12" font-weight="600">多</text>
+          <g data-legend-semantic-kind="many" data-legend-x="391" data-legend-baseline="1120" data-legend-width="56">
+            <rect class="er-legend-hit" tabindex="0" role="img" aria-label="多" x="385" y="1105" width="68" height="22" rx="11"/><line x1="391" y1="1116" x2="419" y2="1116" class="er-legend-route" stroke-width="1.5"/><line x1="419" y1="1109" x2="419" y2="1123" class="er-legend-edge" stroke-width="2"/><g class="er-legend-glyph" transform="translate(397 1108)" style="stroke: var(--text-muted)" stroke-width="1.75" fill="none"><path d="M 8 8 L 22 1 M 8 8 L 22 8 M 8 8 L 22 15"/></g>
+            <text x="429" y="1120" class="t-primary" font-size="12" font-weight="600">多</text>
           </g>
         </g>
       </svg>
@@ -6316,6 +6629,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <li>会话身份四元：session · writer · unit · batch。</li>
           <li>事件落盘校验 writer 绑定：event.writer_id 必须等于会话注册写者。</li>
           <li>子 AI 无 events/ 直接写权，事件由主进程代写。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>协议对象核查单</h3>
+        </div>
+        <ul>
+          <li>生成型事件 = Event + 生成四元：input_hash / model / prompt_version / output_hash 必填，thinking_ref 可空；人工纠偏形 model=human。</li>
+          <li>回执 Receipt 五字段：affected_event_ids / decisions / unit_open / cumulative_counts / next_commit_hint。</li>
+          <li>提交回执 CommitReceipt：commit_hash + 锚点 + 增量计数，随语义提交产出。</li>
+          <li>ApprovalRef 双锚定 required_id → granted_id；ExternalRef 待细化占位；1xxx 压缩号段在册预留。</li>
         </ul>
       </div>
     </div>

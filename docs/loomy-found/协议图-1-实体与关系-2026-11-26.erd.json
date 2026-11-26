@@ -17,14 +17,20 @@
       {
         "id": "core",
         "label": "事件核心",
-        "focus": ["event", "chain", "session", "approval"],
-        "note": "事件 17 属性为协议心脏：uuid_v7 身份、prev_hash 成链、writer 绑定会话。"
+        "focus": ["event", "draft", "chain", "session", "model_api"],
+        "note": "事件 17 属性为协议心脏；草案 17 字段经 EWS 物化补 hlc/seq/prev_hash；生成型补生成四元。"
       },
       {
         "id": "ground",
         "label": "提交与底座",
         "focus": ["gittree", "files", "chain", "event"],
         "note": "语义提交的 trailer 五键即锚点，回指事件链水位；项目文件按内容哈希寻址。"
+      },
+      {
+        "id": "integrity",
+        "label": "完整性与恢复",
+        "focus": ["chain", "replay", "unit", "batch", "gittree"],
+        "note": "重放复刻校验链完整性，发现经审批流回填；治理单元与批次的开闭事件入链。"
       }
     ]
   },
@@ -89,6 +95,18 @@
         { "name": "verdict·指控", "type": "claims_issue" },
         { "name": "verdict·证据", "type": "evidence_verdict" },
         { "name": "报告", "type": "worker_report · 4011" }
+      ]
+    },
+    {
+      "id": "model_api",
+      "label": "外部模型 API",
+      "tag": "角色 · 生成源",
+      "row": 0,
+      "col": 4,
+      "width": 280,
+      "attributes": [
+        { "name": "调用凭据", "type": "BAILU_API_KEY 出网" },
+        { "name": "响应形态", "type": "生成型 · fail-closed 解析" }
       ]
     },
     {
@@ -165,6 +183,26 @@
       ]
     },
     {
+      "id": "draft",
+      "label": "事件草案",
+      "tag": "未落盘 · 生成型载体",
+      "row": 1,
+      "col": 4,
+      "width": 300,
+      "attributes": [
+        { "name": "event_type / writer_id", "type": "类型与写者" },
+        { "name": "uuid_v7", "type": "唯一身份（先定）", "key": "pk" },
+        { "name": "intent / decision", "type": "意图与决策" },
+        { "name": "call_id / approval_ref", "type": "配对与审批引用" },
+        { "name": "payload", "type": "载荷" },
+        { "name": "input_hash", "type": "视图指纹（生成型）" },
+        { "name": "model", "type": "模型（生成型）" },
+        { "name": "prompt_version", "type": "版本（生成型）" },
+        { "name": "output_hash", "type": "产出哈希（生成型）" },
+        { "name": "thinking_ref", "type": "思考引用（可空）" }
+      ]
+    },
+    {
       "id": "files",
       "label": "项目文件",
       "tag": "底座 · 内容存储",
@@ -190,6 +228,9 @@
         { "name": "trailer·写者与注", "type": "Event-Writer / Event-Note" },
         { "name": "trailer·外注", "type": "X-Note" },
         { "name": "锚点", "type": "(seq, uuid_v7)" },
+        { "name": "提交回执·哈希", "type": "commit_hash" },
+        { "name": "提交回执·锚点", "type": "event_seq / event_uuid" },
+        { "name": "提交回执·计数", "type": "event_count / total_events" },
         { "name": "合并", "type": "union（行级）" }
       ]
     },
@@ -218,26 +259,74 @@
         { "name": "session_id", "type": "会话", "key": "pk" },
         { "name": "writer_id", "type": "写者", "key": "uk" },
         { "name": "unit_id", "type": "治理单元" },
-        { "name": "batch_id", "type": "批次" }
+        { "name": "batch_id", "type": "批次" },
+        { "name": "slider", "type": "滑窗档" }
+      ]
+    },
+    {
+      "id": "replay",
+      "label": "重放发现",
+      "tag": "治理 · 复刻校验",
+      "row": 3,
+      "col": 2,
+      "width": 280,
+      "attributes": [
+        { "name": "重复", "type": "duplicate · 3004" },
+        { "name": "冲突", "type": "id_conflict · 3005" },
+        { "name": "链断", "type": "chain_break" },
+        { "name": "撕裂尾", "type": "torn_tail · 4007" },
+        { "name": "纪律", "type": "不许直改盘上历史" }
+      ]
+    },
+    {
+      "id": "unit",
+      "label": "治理单元",
+      "tag": "生命周期",
+      "row": 3,
+      "col": 3,
+      "width": 260,
+      "attributes": [
+        { "name": "unit_id", "type": "身份（开时定）", "key": "pk" },
+        { "name": "开", "type": "unit_opened · 4003" },
+        { "name": "闭", "type": "unit_closed · 4004" }
+      ]
+    },
+    {
+      "id": "batch",
+      "label": "批次",
+      "tag": "生命周期",
+      "row": 3,
+      "col": 4,
+      "width": 260,
+      "attributes": [
+        { "name": "batch_id", "type": "身份（开时定）", "key": "pk" },
+        { "name": "开", "type": "batch_opened · 4005" },
+        { "name": "闭", "type": "batch_closed · 4006" }
       ]
     }
   ],
   "relationships": [
-    { "id": "user_approval", "from": "user", "to": "approval", "label": "裁决 approve / deny", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "user_approval", "from": "user", "to": "approval", "label": "裁决", "fromCardinality": "one", "toCardinality": "many" },
     { "id": "intermediary_view", "from": "intermediary", "to": "view", "label": "装配 · input_hash 锚", "fromCardinality": "one", "toCardinality": "one" },
-    { "id": "intermediary_event", "from": "intermediary", "to": "event", "label": "产出 1 · 3 · 3002", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "intermediary_event", "from": "intermediary", "to": "event", "label": "产出", "fromCardinality": "one", "toCardinality": "many" },
     { "id": "intermediary_worker", "from": "intermediary", "to": "worker", "label": "委派 handoff · 4010", "fromCardinality": "one", "toCardinality": "many" },
     { "id": "worker_intermediary", "from": "worker", "to": "intermediary", "label": "汇报 worker_report · 4011", "fromCardinality": "many", "toCardinality": "one" },
     { "id": "intermediary_investigator", "from": "intermediary", "to": "investigator", "label": "派 · handoff 指向调查 worker", "fromCardinality": "one", "toCardinality": "many" },
     { "id": "investigator_truth", "from": "investigator", "to": "truth", "label": "verdict 自标", "fromCardinality": "one", "toCardinality": "many" },
     { "id": "user_truth", "from": "user", "to": "truth", "label": "报 user_reported · 覆盖 2005", "fromCardinality": "one", "toCardinality": "many" },
-    { "id": "approval_event", "from": "approval", "to": "event", "label": "approval_ref 引用核验", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "approval_event", "from": "approval", "to": "event", "label": "引用核验", "fromCardinality": "many", "toCardinality": "one" },
     { "id": "truth_event", "from": "truth", "to": "event", "label": "警告/阻断落盘 2001·2002·2004", "fromCardinality": "one", "toCardinality": "many" },
-    { "id": "event_chain", "from": "event", "to": "chain", "label": "追加 · prev_hash 成链", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "event_chain", "from": "event", "to": "chain", "label": "追加成链", "fromCardinality": "many", "toCardinality": "one" },
     { "id": "event_session", "from": "event", "to": "session", "label": "writer 绑定", "fromCardinality": "many", "toCardinality": "one" },
-    { "id": "gittree_chain", "from": "gittree", "to": "chain", "label": "锚点回指 · trailer 五键", "fromCardinality": "many", "toCardinality": "one" },
-    { "id": "gittree_files", "from": "gittree", "to": "files", "label": "语义提交含工作树", "fromCardinality": "one", "toCardinality": "many" },
-    { "id": "view_files", "from": "view", "to": "files", "label": "选材 refs", "fromCardinality": "many", "toCardinality": "many" }
+    { "id": "gittree_chain", "from": "gittree", "to": "chain", "label": "锚点回指", "fromCardinality": "many", "toCardinality": "one" },
+    { "id": "gittree_files", "from": "gittree", "to": "files", "label": "工作树", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "view_files", "from": "view", "to": "files", "label": "选材 refs", "fromCardinality": "many", "toCardinality": "many" },
+    { "id": "intermediary_model", "from": "intermediary", "to": "model_api", "label": "调用 · 凭据出网", "fromCardinality": "one", "toCardinality": "one" },
+    { "id": "model_draft", "from": "model_api", "to": "draft", "label": "生成响应", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "draft_event", "from": "draft", "to": "event", "label": "物化 · 补 hlc/seq/prev_hash", "fromCardinality": "one", "toCardinality": "one" },
+    { "id": "unit_session", "from": "unit", "to": "session", "label": "绑定", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "batch_session", "from": "batch", "to": "session", "label": "绑定", "fromCardinality": "one", "toCardinality": "many" },
+    { "id": "chain_replay", "from": "chain", "to": "replay", "label": "复刻校验", "fromCardinality": "one", "toCardinality": "many" }
   ],
   "cards": [
     {
@@ -274,6 +363,16 @@
         "会话身份四元：session · writer · unit · batch。",
         "事件落盘校验 writer 绑定：event.writer_id 必须等于会话注册写者。",
         "子 AI 无 events/ 直接写权，事件由主进程代写。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "协议对象核查单",
+      "items": [
+        "生成型事件 = Event + 生成四元：input_hash / model / prompt_version / output_hash 必填，thinking_ref 可空；人工纠偏形 model=human。",
+        "回执 Receipt 五字段：affected_event_ids / decisions / unit_open / cumulative_counts / next_commit_hint。",
+        "提交回执 CommitReceipt：commit_hash + 锚点 + 增量计数，随语义提交产出。",
+        "ApprovalRef 双锚定 required_id → granted_id；ExternalRef 待细化占位；1xxx 压缩号段在册预留。"
       ]
     }
   ]
