@@ -161,6 +161,39 @@ def test_tool_call_call_id_equals_own_uuid() -> None:
         ))
 
 
+def test_tool_call_output_kind_must_be_tool_call() -> None:
+    """LF-03：tool_call 是生成型但 output_kind 强制 tool_call（枚举语义不漂移）。
+
+    生成型分支只查 != record 时，tool_call 可带 output_kind="text" 落盘。
+    """
+    with pytest.raises(ValidationError, match="tool_call"):
+        GeneratedEvent(**gen_raw(
+            event_type="tool_call",
+            writer_id="main",
+            uuid_v7=UUID_A,
+            output_kind="text",
+            call_id=UUID_A,
+            payload=None,
+        ))
+    ok = GeneratedEvent(**gen_raw(
+        event_type="tool_call",
+        writer_id="main",
+        uuid_v7=UUID_A,
+        output_kind="tool_call",
+        call_id=UUID_A,
+        payload=None,
+    ))
+    assert ok.output_kind == "tool_call"
+
+
+def test_generated_non_tool_event_call_id_must_be_empty() -> None:
+    """LF-04：生成型非工具/委派事件 call_id 必须为空（规则两分支共用）。"""
+    with pytest.raises(ValidationError, match="call_id"):
+        GeneratedEvent(**gen_raw(call_id=UUID_A))
+    ok = GeneratedEvent(**gen_raw())
+    assert ok.call_id is None
+
+
 def test_generated_type_requires_generated_event_class() -> None:
     with pytest.raises(ValidationError, match="GeneratedEvent"):
         Event(**det_raw(event_type="worker_report", output_kind="text"))

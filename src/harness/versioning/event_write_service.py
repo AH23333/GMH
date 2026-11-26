@@ -36,6 +36,7 @@ from harness.protocol.canonical import (
     GENESIS_PREV_HASH,
     JSONValue,
     jcs_sha256_hex,
+    loads_strict,
 )
 from harness.protocol.decision import AUDIT_EVENT_TYPES, AUDIT_WRITER_ID, Decision
 from harness.protocol.event import Event, EventDraft, GeneratedEvent
@@ -255,8 +256,10 @@ class EventWriteService:
         return Event(**common, output_hash=draft.output_hash)  # type: ignore[arg-type]
 
     def _chain_prev_hash(self, writer_id: str) -> str:
-        """本分片链上一 hash：末事件 JCS hash；空分片 genesis（P4）。"""
-        events = list(self._event_store.read_shard(writer_id))
-        if not events:
+        """本分片链上一 hash：末事件**原始行** JCS hash（LF-05：与重放侧
+        链校验同口径——loads_strict(原文行)，非 parse→upcast→to_json_dict
+        roundtrip 值；含缺省字段的历史行两口径字节漂移）；空分片 genesis（P4）。"""
+        lines = list(self._event_store.iter_lines(writer_id))
+        if not lines:
             return GENESIS_PREV_HASH
-        return jcs_sha256_hex(events[-1].to_json_dict())
+        return jcs_sha256_hex(loads_strict(lines[-1]))

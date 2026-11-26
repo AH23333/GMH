@@ -67,6 +67,9 @@ class Event(BaseModel):
             if self.output_kind == "record":
                 msg = "生成型事件 output_kind 不得为 record（record＝确定型默认）"
                 raise ValueError(msg)
+            if self.event_type == "tool_call" and self.output_kind != "tool_call":
+                msg = "tool_call 的 output_kind 必须为 tool_call（LF-03 枚举语义钉死）"
+                raise ValueError(msg)
         else:
             if is_generated_instance:
                 msg = f"{self.event_type} 是确定型事件，不得以 GeneratedEvent 构造"

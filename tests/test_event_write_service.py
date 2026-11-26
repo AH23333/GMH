@@ -14,7 +14,11 @@ import uuid_utils
 
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
-from harness.protocol.canonical import GENESIS_PREV_HASH, jcs_sha256_hex
+from harness.protocol.canonical import (
+    GENESIS_PREV_HASH,
+    jcs_sha256_hex,
+    loads_strict,
+)
 from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.protocol.event import EventDraft
 from harness.protocol.hlc import HLC
@@ -365,6 +369,36 @@ def test_torn_tail_append_self_heals_and_continues(tmp_path: Path) -> None:
     receipt = h.ews.append(h.draft(), h.session())
     assert receipt.affected_event_ids
     assert [e.seq for e in h.shard_events()] == [0, 1]
+
+
+def test_prev_hash_computed_from_raw_line_golden_sample(tmp_path: Path) -> None:
+    """LF-05 金样本：prev_hash 基于前行**原始行**（loads_strict(line)），
+    非 parse→upcast→to_json_dict 的 roundtrip 值——与重放侧链校验同口径。
+
+    历史行省略可选字段（缺省形态）时 roundtrip 会补默认值 → 字节漂移；
+    写读两侧一旦不同口径，schema 演进引入补默认值即大面积假断裂。
+    """
+    h = Harness(tmp_path, _pdp_allowing(tmp_path))
+    historical = {
+        "schema_version": 1,
+        "event_type": "route_decision",
+        "hlc": {"wall_ms": 100, "logical": 0},
+        "seq": 0,
+        "writer_id": WRITER,
+        "uuid_v7": "01900000-0000-7000-8000-00000000c001",
+        "intent": "historical-minimal",
+        "decision": "record",
+        "prev_hash": GENESIS_PREV_HASH,
+    }  # 省略 causal_parent_hlc / approval_ref / output_kind / call_id / payload 等缺省字段
+    shard = h.repo / "events" / f"{WRITER}.jsonl"
+    shard.parent.mkdir(parents=True, exist_ok=True)
+    shard.write_text(
+        json.dumps(historical, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    h.ews.append(h.draft(), h.session())
+    events = h.shard_events()
+    raw_lines = list(h.event_store.iter_lines(WRITER))
+    assert events[-1].prev_hash == jcs_sha256_hex(loads_strict(raw_lines[0]))
 
 
 def test_generated_event_materialized(tmp_path: Path) -> None:
