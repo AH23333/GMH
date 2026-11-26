@@ -14,7 +14,10 @@ append 接入策略（fail-closed）：CLI 只放行人工语义事件（生命�
 
 import argparse
 import json
+import os
 import sys
+import tempfile
+from pathlib import Path
 
 import uuid_utils
 
@@ -29,6 +32,8 @@ from harness.bootstrap import (
 )
 from harness.protocol.canonical import JSONValue
 from harness.protocol.event import EventDraft
+from harness.protocol.refs import ContentRef
+from harness.runtime.factory import make_agent_runtime
 
 VERSION = "0.1.0"
 
@@ -60,6 +65,17 @@ def main(argv: list[str] | None = None) -> int:
     assemble = sub.add_parser("assemble", help="手动装配（决策落 assemble_select，P1）")
     assemble.add_argument("path", nargs="?", default=".")
     assemble.add_argument("--budget", type=int, default=DEFAULT_ASSEMBLE_BUDGET, help="预算字符数")
+    run = sub.add_parser(
+        "run", help="跑一个 AgentLoop 回合（真调模型；凭据经参数/环境变量/仓库外文件）"
+    )
+    run.add_argument("path", nargs="?", default=".")
+    run.add_argument("--budget", type=int, default=DEFAULT_ASSEMBLE_BUDGET, help="装配预算字符数")
+    run.add_argument("--model", default=None, help="模型名（默认 bailu-2.7-free）")
+    run_mx = run.add_mutually_exclusive_group()
+    run_mx.add_argument("--api-key", default=None, help="API key（或环境变量 BAILU_API_KEY）")
+    run_mx.add_argument(
+        "--credentials", default=None, help="仓库外凭据 JSON 文件（FileCredentialStore 形态）"
+    )
     approve = sub.add_parser("approve", help="批准/否决待批请求（审批流）")
     approve.add_argument("required_uuid", help="approval_required 事件的 uuid_v7")
     approve.add_argument("--reject", action="store_true", help="否决而非批准")
@@ -79,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_append(args.path, args.event_type, args.intent, args.payload)
         if args.command == "assemble":
             return _cmd_assemble(args.path, args.budget)
+        if args.command == "run":
+            return _cmd_run(args.path, args.budget, args.model, args.api_key, args.credentials)
         if args.command == "approve":
             return _cmd_approve(args.path, args.required_uuid, args.reject)
     except FileNotFoundError as err:
@@ -176,6 +194,52 @@ def _cmd_assemble(path: str, budget: int) -> int:
     print(f"input_hash: {result.input_hash}")
     print(f"selected: {len(result.selected_uuids)}")
     print(f"estimated: {result.estimated_chars}")
+    return 0
+
+
+def _cmd_run(
+    path: str,
+    budget: int,
+    model_name: str | None,
+    api_key: str | None,
+    credentials: str | None,
+) -> int:
+    env_key = os.environ.get("BAILU_API_KEY") or None
+    if credentials is not None:
+        if api_key is not None or env_key:
+            msg = "凭据入口二选一：--credentials 或 --api-key/环境变量 BAILU_API_KEY"
+            raise ValueError(msg)
+        if not Path(credentials).exists():
+            msg = f"凭据文件不存在: {credentials}"
+            raise ValueError(msg)
+        credential_kwargs: dict[str, object] = {"credentials_file": Path(credentials)}
+    elif api_key is not None:
+        credential_kwargs = {"api_key": api_key}
+    elif env_key:
+        credential_kwargs = {"api_key": env_key}
+    else:
+        msg = "缺少凭据：--credentials <仓库外文件> 或 --api-key <key>（或环境变量 BAILU_API_KEY）"
+        raise ValueError(msg)
+    app = bootstrap(path)
+    session = new_session(app)
+    work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
+    factory_kwargs: dict[str, object] = {"work_dir": work_dir, **credential_kwargs}
+    if model_name is not None:
+        factory_kwargs["model_name"] = model_name
+    with make_agent_runtime(app, **factory_kwargs) as runtime:  # type: ignore[arg-type]
+        outcome = runtime.loop.run_turn(budget, session)
+    print(
+        f"TurnOutcome: judgment={outcome.judgment_uuid}"
+        f" tool_rounds={outcome.tool_rounds} denials={outcome.denials}"
+    )
+    judgments = app.query.events_of_type("intermediary_judgment")
+    if judgments:
+        final = judgments[-1]
+        output_hash = final.output_hash
+        assert output_hash is not None
+        text = app.content_store.get(ContentRef(hash=output_hash, kind="text")).decode("utf-8")
+        print(f"模型输出（{len(text)} 字符）:")
+        print(text)
     return 0
 
 

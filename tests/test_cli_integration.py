@@ -165,6 +165,43 @@ class TestAssemble:
         assert "input_hash" in out
 
 
+class TestRun:
+    def test_requires_credentials_fail_closed(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init(tmp_path)
+        monkeypatch.delenv("BAILU_API_KEY", raising=False)
+        assert main(["run", str(repo)]) == 2
+        app = bootstrap(repo)
+        session = new_session(app)
+        assert not list(app.event_store.read_shard(session.writer_id))
+
+    def test_credentials_conflict_rejected(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """argparse 互斥组：--credentials 与 --api-key 同给 → SystemExit(2)。"""
+        repo = _init(tmp_path)
+        cred = tmp_path / "creds.json"
+        cred.write_text("{}", encoding="utf-8")
+        monkeypatch.delenv("BAILU_API_KEY", raising=False)
+        with pytest.raises(SystemExit) as exc:
+            main(["run", str(repo), "--credentials", str(cred), "--api-key", "sk-x"])
+        assert exc.value.code == 2
+
+    def test_env_key_conflicts_with_credentials_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init(tmp_path)
+        cred = tmp_path / "creds.json"
+        cred.write_text("{}", encoding="utf-8")
+        monkeypatch.setenv("BAILU_API_KEY", "sk-env")
+        assert main(["run", str(repo), "--credentials", str(cred)]) == 2
+
+    def test_missing_credentials_file_rejected(self, tmp_path: Path) -> None:
+        repo = _init(tmp_path)
+        assert main(["run", str(repo), "--credentials", str(tmp_path / "nope.json")]) == 2
+
+
 class TestMainForwardsToCli:
     def test_main_module_reexports_cli_main(self) -> None:
         from harness import main as main_module
