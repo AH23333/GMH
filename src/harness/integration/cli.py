@@ -23,6 +23,7 @@ import uuid_utils
 
 from harness.bootstrap import (
     bootstrap,
+    commit_and_record,
     detect_approval_gaps,
     grant_approval,
     init_repo,
@@ -76,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     run_mx.add_argument(
         "--credentials", default=None, help="仓库外凭据 JSON 文件（FileCredentialStore 形态）"
     )
+    commit = sub.add_parser("commit", help="语义边界 commit（trailer 锚点 (seq, uuid_v7)，P14）")
+    commit.add_argument("path", nargs="?", default=".")
+    commit.add_argument("-m", "--message", default=None, help="commit 主题")
     approve = sub.add_parser("approve", help="批准/否决待批请求（审批流）")
     approve.add_argument("required_uuid", help="approval_required 事件的 uuid_v7")
     approve.add_argument("--reject", action="store_true", help="否决而非批准")
@@ -97,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_assemble(args.path, args.budget)
         if args.command == "run":
             return _cmd_run(args.path, args.budget, args.model, args.api_key, args.credentials)
+        if args.command == "commit":
+            return _cmd_commit(args.path, args.message)
         if args.command == "approve":
             return _cmd_approve(args.path, args.required_uuid, args.reject)
     except FileNotFoundError as err:
@@ -240,6 +246,20 @@ def _cmd_run(
         text = app.content_store.get(ContentRef(hash=output_hash, kind="text")).decode("utf-8")
         print(f"模型输出（{len(text)} 字符）:")
         print(text)
+    return 0
+
+
+def _cmd_commit(path: str, message: str | None) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    subject = message if message is not None else "语义边界 commit"
+    receipt = commit_and_record(app, session, subject)
+    if receipt is None:
+        print("commit 拒绝（已落 commit_rejected）")
+        return 1
+    print(f"commit: {receipt.commit_hash[:12]}")
+    print(f"锚点: Event-Seq={receipt.event_seq} Event-Uuid={receipt.event_uuid}")
+    print(f"覆盖: {receipt.event_count} 条（全序共 {receipt.total_events}）")
     return 0
 
 

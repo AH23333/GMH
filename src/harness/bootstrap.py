@@ -36,9 +36,15 @@ from harness.session import SessionContext
 from harness.substrate.clock import LocalHlc
 from harness.substrate.content_store import FsContentStore
 from harness.substrate.event_store import JsonlEventStore
+from harness.substrate.git_port import CliGitPort
 from harness.substrate.redactor import RegexRedactor
 from harness.substrate.view_store import FsViewStore
 from harness.substrate.writer_registry import WriterRegistry, WriterSpec
+from harness.versioning.commit_service import (
+    CommitReceipt,
+    CommitRejectedError,
+    CommitService,
+)
 from harness.versioning.event_write_service import EventWriteService
 from harness.versioning.query_service import QueryService
 from harness.versioning.replay_service import ReplayResult, ReplayService
@@ -92,6 +98,7 @@ class App:
     ews: EventWriteService
     replay: ReplayService
     query: QueryService
+    commit_service: CommitService
     token_estimator: TokenEstimator
     view_builder: ViewBuilder
     assemble: AssembleService
@@ -99,7 +106,11 @@ class App:
 
 
 def init_repo(root: Path, *, writer_id: str = DEFAULT_WRITER) -> Path:
-    """初始化被管理仓库：目录结构 + 策略/规则 starter（幂等，已存在不覆盖）。"""
+    """初始化被管理仓库：目录结构 + 策略/规则 starter + git 化（幂等，已存在不覆盖）。
+
+    蓝图：`harness init` 负责两次 init + `.gitattributes` 守则写入
+    （架构 §7.4：`*.jsonl text eol=lf`，严禁 merge=union）。
+    """
     root = Path(root)
     for d in ("events", "objects", "cas", "views"):
         (root / d).mkdir(parents=True, exist_ok=True)
@@ -117,6 +128,14 @@ def init_repo(root: Path, *, writer_id: str = DEFAULT_WRITER) -> Path:
             json.dumps(STARTER_RULES, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
+    attrs = root / ".gitattributes"
+    if not attrs.exists():
+        attrs.write_text(
+            "# context-repo Git 守则（架构 §7.4：严禁 merge=union）\n"
+            "*.jsonl text eol=lf\n",
+            encoding="utf-8",
+        )
+    CliGitPort(root).ensure_init()
     return root
 
 
@@ -155,6 +174,8 @@ def bootstrap(
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
     query = QueryService(replay)  # 蓝图 §7.1 第 4 步：只读门面随重放同批
+    git_port = CliGitPort(root)
+    commit_service = CommitService(git_port, replay)  # 蓝图 §7.1 第 6 步：CommitService
     token_estimator = TokenEstimator()  # 蓝图 §7.1 第 6 步：L3 装配三件套
     view_builder = ViewBuilder(ews)
     assemble_service = AssembleService(
@@ -173,11 +194,27 @@ def bootstrap(
         ews=ews,
         replay=replay,
         query=query,
+        commit_service=commit_service,
         token_estimator=token_estimator,
         view_builder=view_builder,
         assemble=assemble_service,
         writer_id=writer_id,
     )
+
+
+def commit_and_record(
+    app: App, session: SessionContext, subject: str
+) -> CommitReceipt | None:
+    """语义边界 commit + 拒绝审计（"调用方"先例同 record_replay_findings）。
+
+    CommitRejectedError → 经 EWS audit 路径落 3006 `commit_rejected`
+    （payload.reason）→ 返回 None；成功返回 CommitReceipt。
+    """
+    try:
+        return app.commit_service.commit(subject)
+    except CommitRejectedError as err:
+        app.ews.append_event_audit("commit_rejected", {"reason": str(err)}, session)
+        return None
 
 
 def new_session(app: App, session_id: str | None = None) -> SessionContext:
