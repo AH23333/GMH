@@ -40,6 +40,11 @@ AUDIT_EVENT_TYPES: tuple[str, ...] = (
     "commit_rejected",
 )
 
+#: 审计专属分片 writer（LF-02）：审计事件全部落 events/_audit.jsonl——
+#: 被治理者（会话 writer）分片永远不含针对自己的审计记录（构想第四章
+#: "审计事件不可被用户覆盖或删除"的结构性隔离落地）。
+AUDIT_WRITER_ID = "_audit"
+
 
 class Decision(BaseModel):
     """PEP/PDP 判定结果值对象（架构 5.1）。"""

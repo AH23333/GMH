@@ -15,6 +15,7 @@ import uuid_utils
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
 from harness.protocol.canonical import GENESIS_PREV_HASH, jcs_sha256_hex
+from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.protocol.event import EventDraft
 from harness.protocol.hlc import HLC
 from harness.protocol.view import ViewObject
@@ -145,6 +146,10 @@ class Harness:
     def shard_events(self) -> list:
         return list(self.event_store.read_shard(WRITER))
 
+    def audit_events(self) -> list:
+        """审计分片事件（LF-02：审计落专属 `_audit` 分片）。"""
+        return list(self.event_store.read_shard(AUDIT_WRITER_ID))
+
     def shard_text(self) -> str:
         return (self.repo / "events" / f"{WRITER}.jsonl").read_text(encoding="utf-8")
 
@@ -179,11 +184,12 @@ def test_deny_leaves_only_pep_denied_audit(tmp_path: Path) -> None:
     with pytest.raises(PolicyRejected) as excinfo:
         h.ews.append(draft, h.session())
     assert excinfo.value.decision.result == "deny"
-    events = h.shard_events()
+    events = h.audit_events()
     assert [e.event_type for e in events] == ["pep_denied"]
     assert events[0].seq == 0
     assert events[0].payload["event_uuid_v7"] == draft.uuid_v7
     assert draft.uuid_v7 != events[0].uuid_v7  # 原事件未落盘
+    assert h.shard_events() == []  # 会话分片零审计事件（LF-02）
 
 
 def test_approval_required_persists_audit_and_raises(tmp_path: Path) -> None:
@@ -191,7 +197,7 @@ def test_approval_required_persists_audit_and_raises(tmp_path: Path) -> None:
     with pytest.raises(PolicyRejected) as excinfo:
         h.ews.append(h.draft(), h.session())
     assert excinfo.value.decision.result == "approval_required"
-    assert [e.event_type for e in h.shard_events()] == ["approval_required"]
+    assert [e.event_type for e in h.audit_events()] == ["approval_required"]
 
 
 def test_writer_mismatch_denied_and_audited(tmp_path: Path) -> None:
@@ -206,7 +212,7 @@ def test_writer_mismatch_denied_and_audited(tmp_path: Path) -> None:
     with pytest.raises(PolicyRejected) as excinfo:
         h.ews.append(rogue, h.session())
     assert excinfo.value.decision.reason_code == "writer-mismatch"
-    denied = h.shard_events()[0]
+    denied = h.audit_events()[0]
     assert denied.event_type == "pep_denied"
     assert denied.payload["event_writer_id"] == "worker-a"
 
@@ -217,8 +223,9 @@ def test_audit_type_routed_to_audit_path_skipping_pep(tmp_path: Path) -> None:
     receipt = h.ews.append_event_audit("pep_denied", {"k": "v"}, h.session())
     assert len(receipt.affected_event_ids) == 1
     assert receipt.decisions == []  # 跳过 PEP：无判定入回执
-    assert [e.event_type for e in h.shard_events()] == ["pep_denied"]
-    assert h.shard_events()[0].payload == {"k": "v"}
+    audit = h.audit_events()
+    assert [e.event_type for e in audit] == ["pep_denied"]
+    assert audit[0].payload == {"k": "v"}
 
 
 def test_checked_rejects_audit_event_type(tmp_path: Path) -> None:
@@ -243,16 +250,16 @@ def test_audit_rejects_non_whitelist_event_type(tmp_path: Path) -> None:
 
 
 def test_seq_strict_increment_across_mixed_paths(tmp_path: Path) -> None:
-    """审计与 checked 交错：seq 严格 +1，链不断。"""
+    """审计与 checked 交错：两分片各链 seq 严格 +1，链各不断（LF-02 隔离）。"""
     h = Harness(tmp_path, _pdp_allowing(tmp_path))
-    h.ews.append(h.draft(), h.session())  # seq 0 checked
-    h.ews.append_event_audit("pep_denied", {"i": 1}, h.session())  # seq 1 audit
-    h.ews.append(h.draft(), h.session())  # seq 2 checked
-    seqs = [e.seq for e in h.shard_events()]
-    assert seqs == [0, 1, 2]
-    events = h.shard_events()
-    for previous, current in itertools.pairwise(events):
-        assert current.prev_hash == jcs_sha256_hex(previous.to_json_dict())
+    h.ews.append(h.draft(), h.session())  # 会话 seq 0
+    h.ews.append_event_audit("pep_denied", {"i": 1}, h.session())  # 审计 seq 0
+    h.ews.append(h.draft(), h.session())  # 会话 seq 1
+    assert [e.seq for e in h.shard_events()] == [0, 1]
+    assert [e.seq for e in h.audit_events()] == [0]
+    for events in (h.shard_events(), h.audit_events()):
+        for previous, current in itertools.pairwise(events):
+            assert current.prev_hash == jcs_sha256_hex(previous.to_json_dict())
 
 
 def test_redaction_in_line_not_original_secret(tmp_path: Path) -> None:
@@ -333,17 +340,19 @@ def test_persist_view_happy_path(tmp_path: Path) -> None:
 
 
 def test_e2e_deny_then_policy_change_allow_continuity(tmp_path: Path) -> None:
-    """E2E：先拒后放行，审计留痕与正常事件同分片同链同序。"""
+    """E2E：先拒后放行——审计留痕落专属分片，会话分片链保持干净连续（LF-02）。"""
     h = Harness(tmp_path, _pdp_denying(tmp_path))
     with pytest.raises(PolicyRejected):
         h.ews.append(h.draft(), h.session())
     h2 = Harness(tmp_path, _pdp_allowing(tmp_path))
     receipt = h2.ews.append(h.draft(), h.session())
     assert receipt.affected_event_ids
+    audit = h2.audit_events()
     events = h2.shard_events()
-    assert [e.event_type for e in events] == ["pep_denied", "route_decision"]
-    assert [e.seq for e in events] == [0, 1]
-    assert events[1].prev_hash == jcs_sha256_hex(events[0].to_json_dict())
+    assert [e.event_type for e in audit] == ["pep_denied"]
+    assert [e.event_type for e in events] == ["route_decision"]
+    assert [e.seq for e in events] == [0]
+    assert events[0].prev_hash == GENESIS_PREV_HASH
 
 
 def test_torn_tail_append_self_heals_and_continues(tmp_path: Path) -> None:

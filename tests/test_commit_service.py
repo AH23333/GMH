@@ -22,6 +22,7 @@ import uuid_utils
 
 from harness.bootstrap import bootstrap, init_repo, new_session
 from harness.protocol.canonical import loads_strict
+from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.protocol.event import EventDraft
 from harness.substrate.git_port import CliGitPort, GitPort
 from harness.versioning.commit_service import (
@@ -212,7 +213,7 @@ class TestCommitService:
         receipt = commit_and_record(app, session, "第一次")
         assert isinstance(receipt, CommitReceipt)
         assert commit_and_record(app, session, "无新事件") is None
-        events = list(app.event_store.read_shard(session.writer_id))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert [e.event_type for e in events][-1] == "commit_rejected"
 
     def test_protocol_shape(self) -> None:
@@ -244,11 +245,12 @@ class TestCliCommit:
         assert main(["commit", str(repo), "-m", "空流"]) == 1
         app = bootstrap(repo)
         session = new_session(app)
-        events = list(app.event_store.read_shard(session.writer_id))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert [e.event_type for e in events] == ["commit_rejected"]
         assert events[0].payload is not None
         assert isinstance(events[0].payload.get("reason"), str)
         assert events[0].payload["reason"]
+        assert list(app.event_store.read_shard(session.writer_id)) == []
 
     def test_success_then_reject_leaves_audit_tail(
         self, tmp_path: Path
@@ -261,5 +263,7 @@ class TestCliCommit:
         assert main(["commit", str(repo), "-m", "无新事件"]) == 1
         app = bootstrap(repo)
         session = new_session(app)
-        events = list(app.event_store.read_shard(session.writer_id))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert [e.event_type for e in events][-1] == "commit_rejected"
+        # 会话分片保持干净（LF-02：审计不落被治理者分片）
+        assert list(app.event_store.read_shard(session.writer_id))

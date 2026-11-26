@@ -26,8 +26,14 @@ from harness.bootstrap import (
 )
 from harness.governance.pep import PEP
 from harness.main import main
+from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.protocol.refs import ApprovalRef
 from harness.versioning.event_write_service import PolicyRejected
+
+
+def audit_events(app) -> list:
+    """审计分片事件（LF-02：审计落专属 `_audit` 分片，不随会话）。"""
+    return list(app.event_store.read_shard(AUDIT_WRITER_ID))
 
 
 def make_approval_repo(tmp_path: Path) -> Path:
@@ -76,7 +82,7 @@ def request_approval(app, session, uuid_v7: str):
         pass  # approval_required 即拒绝（等待批准）
     else:
         raise AssertionError("approval_required 策略下原操作必须 PolicyRejected")
-    events = list(app.event_store.read_shard("main"))
+    events = audit_events(app)
     required = [e for e in events if e.event_type == "approval_required"]
     assert len(required) == 1
     return required[0]
@@ -125,11 +131,7 @@ class TestApprovalArc:
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000000a003")
         assert grant_approval(app, session, required.uuid_v7, approved=False) is None
-        denied = [
-            e
-            for e in app.event_store.read_shard("main")
-            if e.event_type == "pep_denied"
-        ]
+        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
         assert len(denied) == 1
         assert denied[0].payload["reason_code"] == "approval-rejected"
         assert denied[0].payload["decision_source"] == "human"
@@ -158,9 +160,7 @@ class TestApprovalArc:
         # 非 3002 事件（pep_denied 探针）的 uuid 拿去 grant 必须 fail-closed
         app.ews.append_event_audit("pep_denied", {"probe": "non-3002"}, session)
         denied_uuid = next(
-            e.uuid_v7
-            for e in app.event_store.read_shard("main")
-            if e.event_type == "pep_denied"
+            e.uuid_v7 for e in audit_events(app) if e.event_type == "pep_denied"
         )
         try:
             grant_approval(app, session, denied_uuid)
@@ -219,11 +219,7 @@ class TestRefHardening:
             pass
         else:
             raise AssertionError("伪造 approval_ref 必须 PolicyRejected")
-        denied = [
-            e
-            for e in app.event_store.read_shard("main")
-            if e.event_type == "pep_denied"
-        ]
+        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
         assert len(denied) == 1
         assert denied[0].payload["reason_code"] == "invalid-approval-ref"
 
@@ -288,11 +284,7 @@ class TestApproveCli:
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000001001")
         assert main(["approve", required.uuid_v7, str(repo)]) == 0
-        granted = [
-            e
-            for e in app.event_store.read_shard("main")
-            if e.event_type == "approval_granted"
-        ]
+        granted = [e for e in audit_events(app) if e.event_type == "approval_granted"]
         assert len(granted) == 1
         assert main(["status", str(repo)]) == 0
 
@@ -302,11 +294,7 @@ class TestApproveCli:
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000001002")
         assert main(["approve", "--reject", required.uuid_v7, str(repo)]) == 0
-        denied = [
-            e
-            for e in app.event_store.read_shard("main")
-            if e.event_type == "pep_denied"
-        ]
+        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
         assert len(denied) == 1
         assert denied[0].payload["reason_code"] == "approval-rejected"
 

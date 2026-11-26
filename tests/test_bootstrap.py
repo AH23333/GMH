@@ -21,6 +21,7 @@ from harness.bootstrap import (
     recover_torn_tails,
 )
 from harness.main import main
+from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.substrate.event_store import JsonlEventStore
 
 CORPUS = Path(__file__).resolve().parent / "golden" / "torn_tail_corpus"
@@ -80,7 +81,7 @@ class TestBootstrap:
         app = bootstrap(make_repo(tmp_path))
         session = new_session(app)
         app.ews.append_event_audit("pep_denied", {"probe": "bind-check"}, session)
-        events = list(app.event_store.read_shard("main"))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert len(events) == 1
         assert events[0].event_type == "pep_denied"
 
@@ -154,13 +155,13 @@ class TestRecordFindings:
         session = new_session(app)
         result = record_replay_findings(app, session)
         assert len(result.duplicates) == 4  # 4 行全抄送
-        events = list(app.event_store.read_shard("main"))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         audit_3004 = [e for e in events if e.event_type == "duplicate_detected"]
         assert len(audit_3004) == 4
         assert all(e.payload["duplicate_writer_id"] == "worker-a" for e in audit_3004)
         # 幂等：重跑不重复落
         record_replay_findings(app, session)
-        events2 = list(app.event_store.read_shard("main"))
+        events2 = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert len([e for e in events2 if e.event_type == "duplicate_detected"]) == 4
 
     def test_id_conflict_recorded_once(self, tmp_path: Path) -> None:
@@ -185,13 +186,13 @@ class TestRecordFindings:
         )
         result = record_replay_findings(app, session)
         assert len(result.id_conflicts) == 1
-        events = list(app.event_store.read_shard("main"))
+        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         audit_3005 = [e for e in events if e.event_type == "id_conflict"]
         assert len(audit_3005) == 1
         copies = audit_3005[0].payload["copies"]
         assert isinstance(copies, list) and len(copies) == 2
         record_replay_findings(app, session)
-        events2 = list(app.event_store.read_shard("main"))
+        events2 = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert len([e for e in events2 if e.event_type == "id_conflict"]) == 1
 
 

@@ -37,7 +37,7 @@ from harness.protocol.canonical import (
     JSONValue,
     jcs_sha256_hex,
 )
-from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
+from harness.protocol.decision import AUDIT_EVENT_TYPES, AUDIT_WRITER_ID, Decision
 from harness.protocol.event import Event, EventDraft, GeneratedEvent
 from harness.protocol.hlc import HLC
 from harness.protocol.receipt import Receipt
@@ -94,9 +94,11 @@ class EventWriteService:
     # --- 蓝图 §9 唯一入口 ---
 
     def append(self, event: EventDraft, session: SessionContext) -> Receipt:
-        """按事件类型路由（架构 7.2）：审计类型走 audit，其余走 checked。"""
+        """按事件类型路由（架构 7.2）：审计类型走 audit（draft 透传，不静默
+        丢 intent/decision/uuid——writer 强制 _audit，LF-02），其余走 checked。"""
         if event.event_type in AUDIT_EVENT_TYPES:
-            return self.append_event_audit(event.event_type, event.payload or {}, session)
+            audit_draft = event.model_copy(update={"writer_id": AUDIT_WRITER_ID})
+            return self._append(audit_draft, session, None)
         return self.append_event_checked(event, session)
 
     def persist_view(self, vo: ViewObject, session: SessionContext) -> str:
@@ -131,9 +133,13 @@ class EventWriteService:
     def append_event_checked(
         self, event: EventDraft, session: SessionContext
     ) -> Receipt:
-        """checked 路径：先过 PEP；审计类型混入即抛（架构 7.2 WL）。"""
+        """checked 路径：先过 PEP；审计类型混入即抛（架构 7.2 WL）；
+        审计 writer 拒收（LF-02 结构性隔离，fail-closed 双保险）。"""
         if event.event_type in AUDIT_EVENT_TYPES:
             msg = f"审计事件 {event.event_type!r} 不得走 checked（架构 7.2 WL）"
+            raise ValueError(msg)
+        if event.writer_id == AUDIT_WRITER_ID:
+            msg = "审计 writer 只能经 audit 路径写入（LF-02 结构性隔离）"
             raise ValueError(msg)
         decision = self._pep.check(event, session)
         if decision.result != "allow":
@@ -146,13 +152,14 @@ class EventWriteService:
         payload: dict[str, JSONValue],
         session: SessionContext,
     ) -> Receipt:
-        """audit 路径：白名单硬校验，跳过 PEP（架构 7.2 WL2；不递归检查）。"""
+        """audit 路径：白名单硬校验，跳过 PEP（架构 7.2 WL2；不递归检查）；
+        落专属审计分片（LF-02：writer 固定 _audit，不随会话）。"""
         if event_type not in AUDIT_EVENT_TYPES:
             msg = f"白名单外事件 {event_type!r} 不得跳过 PEP（架构 7.2 WL2）"
             raise ValueError(msg)
         draft = EventDraft(
             event_type=event_type,
-            writer_id=session.writer_id,
+            writer_id=AUDIT_WRITER_ID,
             uuid_v7=str(uuid_utils.uuid7()),
             intent=event_type,
             decision="record",

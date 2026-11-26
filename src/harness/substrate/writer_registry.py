@@ -4,14 +4,23 @@
 - 分片路径钉死约定 `events/<writer_id>.jsonl`（架构 5：writer_id → 分片路径）；
   约定与 JsonlEventStore 共用 validate_writer_id / shard_relpath，防两处漂移；
 - writer_id 形态校验：禁 `/`、`\\`、空白与 `..` 前缀——注册表与分片路径都吃
-  外部字符串，路径穿越必须在入口拦（深防：EventStore 侧同规则二次校验）。
+  外部字符串，路径穿越必须在入口拦（深防：EventStore 侧同规则二次校验）；
+- 保留命名空间（LF-02）：`_` 前缀 writer（如审计分片 `_audit`）为 Harness
+  内部专用——形态校验放行（EventStore 可读写该分片），但 register() 拒收
+  （任何会话都注册不进保留命名空间——审计分片结构性隔离的第一道闸）。
 """
 
 import re
 from dataclasses import dataclass
 
-#: writer_id 词形：字母数字开头，仅 `A-Za-z0-9._-`，长度 1–128
-WRITER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+#: writer_id 词形：可选 `_` 前缀（保留命名空间）+ 字母数字开头，仅
+#: `A-Za-z0-9._-`，长度 1–129
+WRITER_ID_RE = re.compile(r"^_?[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def is_reserved_writer_id(writer_id: str) -> bool:
+    """保留命名空间判定：`_` 前缀 = Harness 内部专用（会话不可注册）。"""
+    return writer_id.startswith("_")
 
 
 def validate_writer_id(writer_id: str) -> None:
@@ -42,8 +51,12 @@ class WriterRegistry:
         self._specs: dict[str, WriterSpec] = {}
 
     def register(self, spec: WriterSpec) -> None:
-        """注册写入者；同规格幂等，换规格即拒（不可变）。"""
+        """注册写入者；同规格幂等，换规格即拒（不可变）；
+        保留命名空间拒收（LF-02：`_` 前缀为 Harness 内部专用）。"""
         validate_writer_id(spec.writer_id)
+        if is_reserved_writer_id(spec.writer_id):
+            msg = f"保留命名空间 writer {spec.writer_id!r} 不得注册（LF-02）"
+            raise ValueError(msg)
         if not spec.permission_domain:
             msg = f"writer {spec.writer_id!r} 的 permission_domain 不得为空"
             raise ValueError(msg)
