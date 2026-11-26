@@ -26,8 +26,8 @@ from harness.protocol.canonical import JSONValue, jcs_sha256_hex
 from harness.protocol.event import EventDraft
 from harness.security.egress_client import EgressProxyClient
 from harness.session import SessionContext
-from harness.substrate.content_store import ContentStore
 from harness.substrate.view_store import ViewStore
+from harness.versioning.event_write_service import EventWriteService
 
 #: prompt 版本（SYSTEM_PROMPT 改动必须换版本串，G3/G4 同尺可比）
 PROMPT_VERSION = "model-port-v0-2026-11-26"
@@ -75,20 +75,24 @@ def _extract_content(body: JSONValue) -> str:
 
 
 class ApiModelAdapter:
-    """真实模型适配器：经 EgressProxyClient 调上游 API（凭据零接触）。"""
+    """真实模型适配器：经 EgressProxyClient 调上游 API（凭据零接触）。
+
+    写路径必经 EWS.persist_content（LF-01：模型输出写前过 Redactor）；
+    渲染读经 EWS.read_content——上层不直连 ContentStore。
+    """
 
     def __init__(
         self,
         client: EgressProxyClient,
         view_store: ViewStore,
-        content_store: ContentStore,
+        ews: EventWriteService,
         api_base_url: str,
         model_name: str,
         max_tokens: int = 2048,
     ) -> None:
         self._client = client
         self._view_store = view_store
-        self._content = content_store
+        self._ews = ews
         self._api_base_url = api_base_url.rstrip("/")
         self._model_name = model_name
         self._max_tokens = max_tokens
@@ -97,7 +101,7 @@ class ApiModelAdapter:
         """视图解引用 → messages → 上游调用 → 输出入对象 → 生成型 draft。"""
         vo = self._view_store.get(input_hash)
         lines = [
-            self._content.get(ref).decode("utf-8") for ref in vo.refs
+            self._ews.read_content(ref).decode("utf-8") for ref in vo.refs
         ]
         user_text = "\n".join(lines)
         payload: dict[str, JSONValue] = {
@@ -116,7 +120,7 @@ class ApiModelAdapter:
             raise ValueError(msg)
         content = _extract_content(response.body)
         envelope_hash = jcs_sha256_hex(response.body)
-        ref = self._content.put(content.encode("utf-8"), "text")
+        ref = self._ews.persist_content(content.encode("utf-8"), "text", session)
         return EventDraft(
             event_type="intermediary_judgment",
             writer_id=session.writer_id,
@@ -135,12 +139,12 @@ class ApiModelAdapter:
 class HumanModelAdapter:
     """人工纠偏适配器：预置文本走同一端口形态（架构钉死 manual 形）。"""
 
-    def __init__(self, content_store: ContentStore, text: str) -> None:
-        self._content = content_store
+    def __init__(self, ews: EventWriteService, text: str) -> None:
+        self._ews = ews
         self._text = text
 
     def invoke(self, input_hash: str, session: SessionContext) -> EventDraft:
-        ref = self._content.put(self._text.encode("utf-8"), "text")
+        ref = self._ews.persist_content(self._text.encode("utf-8"), "text", session)
         return EventDraft(
             event_type="intermediary_judgment",
             writer_id=session.writer_id,

@@ -85,7 +85,7 @@ def make_loop(
     loop = AgentLoop(
         assemble=app.assemble,
         model_port=stub,
-        dispatcher=ToolDispatcher(app.content_store, {"echo": echo_tool}),
+        dispatcher=ToolDispatcher(app.ews, {"echo": echo_tool}),
         ews=app.ews,
         query=app.query,
         content_store=app.content_store,
@@ -211,7 +211,7 @@ class TestDenyFuse:
         loop = AgentLoop(
             assemble=app.assemble,
             model_port=StubModelPort(app.content_store, ["x"]),
-            dispatcher=ToolDispatcher(app.content_store, {}),
+            dispatcher=ToolDispatcher(app.ews, {}),
             ews=app.ews,
             query=app.query,
             content_store=app.content_store,
@@ -232,7 +232,7 @@ class TestDenyFuse:
         loop = AgentLoop(
             assemble=app.assemble,
             model_port=StubModelPort(app.content_store, ["x"]),
-            dispatcher=ToolDispatcher(app.content_store, {}),
+            dispatcher=ToolDispatcher(app.ews, {}),
             ews=app.ews,
             query=app.query,
             content_store=app.content_store,
@@ -258,7 +258,7 @@ class TestModelRetry:
         loop = AgentLoop(
             assemble=app.assemble,
             model_port=flaky_factory(app.content_store),
-            dispatcher=ToolDispatcher(app.content_store, {}),
+            dispatcher=ToolDispatcher(app.ews, {}),
             ews=app.ews,
             query=app.query,
             content_store=app.content_store,

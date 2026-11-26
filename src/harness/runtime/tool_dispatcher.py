@@ -9,6 +9,8 @@
   不熔断不重试（熔断归 AgentLoop）；错误文本含异常信息（可读喂回）；
 - 载荷约定（本切片钉死）：tool_call.payload = {tool_name, arguments}；
   tool_result.payload = {tool_name, is_error}；
+- 写路径必经 EWS.persist_content（LF-01：工具结果写前过 Redactor——
+  最可能带 token/env dump 的位置）；
 - fail-closed：tool_call 载荷缺 tool_name → ValueError（协议层错误不是
   工具执行错误，不喂回）。
 """
@@ -20,7 +22,7 @@ import uuid_utils
 from harness.protocol.canonical import JSONValue
 from harness.protocol.event import Event, EventDraft
 from harness.session import SessionContext
-from harness.substrate.content_store import ContentStore
+from harness.versioning.event_write_service import EventWriteService
 
 type Tool = Callable[[dict[str, JSONValue], SessionContext], str]
 
@@ -30,10 +32,10 @@ class ToolDispatcher:
 
     def __init__(
         self,
-        content_store: ContentStore,
+        ews: EventWriteService,
         tools: dict[str, Tool],
     ) -> None:
-        self._content = content_store
+        self._ews = ews
         self._tools = dict(tools)
 
     def dispatch(self, call: Event, session: SessionContext) -> EventDraft:
@@ -57,7 +59,7 @@ class ToolDispatcher:
             except Exception as error:  # 任何工具异常都喂回模型（v5.4 错误喂回）
                 result_text = f"error: {error}"
                 is_error = True
-        ref = self._content.put(result_text.encode("utf-8"), "text")
+        ref = self._ews.persist_content(result_text.encode("utf-8"), "text", session)
         return EventDraft(
             event_type="tool_result",
             writer_id=session.writer_id,

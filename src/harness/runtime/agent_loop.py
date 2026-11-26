@@ -185,7 +185,9 @@ class AgentLoop:
         tool_name = str(instruction.get("tool", ""))
         raw_args = instruction.get("args", {})
         args = raw_args if isinstance(raw_args, dict) else {}
-        instruction_ref = self._content.put(jcs_bytes(instruction), "text")
+        instruction_ref = self._ews.persist_content(
+            jcs_bytes(instruction), "text", session
+        )
         call_uuid = str(uuid_utils.uuid7())
         call_draft = EventDraft(
             event_type="tool_call",

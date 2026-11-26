@@ -109,7 +109,7 @@ def make_api_adapter(
     return ApiModelAdapter(
         client=client,
         view_store=app.view_store,
-        content_store=app.content_store,
+        ews=app.ews,
         api_base_url="https://api.fake.test/openapi/v1",
         model_name=MODEL_NAME,
     )
@@ -217,7 +217,7 @@ class TestApiModelAdapter:
         app, _input_hash, _session = make_view(tmp_path)
         api = make_api_adapter(app, _FakeClient())
         human = HumanModelAdapter(
-            content_store=app.content_store, text="人工纠偏"
+            app.ews, text="人工纠偏"
         )
         assert isinstance(api, ModelPort)
         assert isinstance(human, ModelPort)
@@ -226,7 +226,7 @@ class TestApiModelAdapter:
 class TestHumanModelAdapter:
     def make_human(self, app: Any) -> HumanModelAdapter:
         return HumanModelAdapter(
-            content_store=app.content_store, text="人工纠偏：改走路线 B"
+            app.ews, text="人工纠偏：改走路线 B"
         )
 
     def test_manual_form_model_and_prompt_version(self, tmp_path: Path) -> None:

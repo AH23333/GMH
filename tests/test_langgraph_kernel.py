@@ -68,7 +68,7 @@ def make_loop(tmp_path: Path, outputs: list[str]) -> tuple[Any, AgentLoop, Sessi
     loop = AgentLoop(
         assemble=app.assemble,
         model_port=StubModelPort(app.content_store, outputs),
-        dispatcher=ToolDispatcher(app.content_store, {"echo": echo_tool}),
+        dispatcher=ToolDispatcher(app.ews, {"echo": echo_tool}),
         ews=app.ews,
         query=app.query,
         content_store=app.content_store,

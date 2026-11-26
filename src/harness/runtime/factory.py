@@ -157,7 +157,7 @@ def make_agent_runtime(
     adapter = ApiModelAdapter(
         client=EgressProxyClient(supervisor.base_url, timeout_s=upstream_timeout_s),
         view_store=app.view_store,
-        content_store=app.content_store,
+        ews=app.ews,
         api_base_url=api_base_url,
         model_name=model_name,
         max_tokens=max_tokens,
@@ -165,7 +165,7 @@ def make_agent_runtime(
     loop = AgentLoop(
         assemble=app.assemble,
         model_port=adapter,
-        dispatcher=ToolDispatcher(app.content_store, tools or {}),
+        dispatcher=ToolDispatcher(app.ews, tools or {}),
         ews=app.ews,
         query=app.query,
         content_store=app.content_store,

@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         adapter = ApiModelAdapter(
             client=EgressProxyClient(supervisor.base_url, timeout_s=120.0),
             view_store=app.view_store,
-            content_store=app.content_store,
+            ews=app.ews,
             api_base_url=API_BASE_URL,
             model_name=MODEL_NAME,
             max_tokens=2048,  # bailu-2.7 含推理 token：512 会被 reasoning 耗尽（踩坑）
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         loop = AgentLoop(
             assemble=app.assemble,
             model_port=adapter,
-            dispatcher=ToolDispatcher(app.content_store, {}),
+            dispatcher=ToolDispatcher(app.ews, {}),
             ews=app.ews,
             query=app.query,
             content_store=app.content_store,

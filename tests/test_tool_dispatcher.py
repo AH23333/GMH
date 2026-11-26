@@ -67,7 +67,7 @@ def put_tool_call(
 
 
 def make_dispatcher(app: Any, tools: dict[str, Tool]) -> ToolDispatcher:
-    return ToolDispatcher(content_store=app.content_store, tools=tools)
+    return ToolDispatcher(ews=app.ews, tools=tools)
 
 
 def echo_tool(args: dict[str, JSONValue], session: SessionContext) -> str:

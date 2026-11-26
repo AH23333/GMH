@@ -41,6 +41,7 @@ from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
 from harness.protocol.event import Event, EventDraft, GeneratedEvent
 from harness.protocol.hlc import HLC
 from harness.protocol.receipt import Receipt
+from harness.protocol.refs import ContentRef
 from harness.protocol.registry import EVENT_TYPES
 from harness.protocol.view import ViewObject
 from harness.session import SessionContext
@@ -103,6 +104,27 @@ class EventWriteService:
         for ref in vo.refs:
             self._content_store.get(ref)  # 缺对象 / hash 不符即抛
         return self._view_store.put(vo)
+
+    def persist_content(
+        self, data: bytes, kind: str, session: SessionContext
+    ) -> "ContentRef":
+        """唯一内容写入口（LF-01）：写前过 Redactor，再落 ContentStore。
+
+        - 模型输出 / 工具结果 / 工具指令等内容字节一律经此入口——调用方
+          不得直连 ContentStore.put（与"唯一事件入口"同手法：不可绕过的
+          是注入路径）；
+        - 内容面零白名单豁免（fail-closed）：source_path=None——P11 白名单
+          只作用于事件行（分片路径评估），内容对象一律脱敏；
+        - 结构保持替换：只换命中片段（`REDACTED<rule_id-posN>`），JSON 结构
+          不破（工具指令脱敏后仍可解析）。
+        """
+        text = data.decode("utf-8")
+        redacted = self._redactor.redact(text, None).text
+        return self._content_store.put(redacted.encode("utf-8"), kind)
+
+    def read_content(self, ref: ContentRef) -> bytes:
+        """内容读取转发（深校验 hash；供适配器渲染/解引用——读无脱敏关切）。"""
+        return self._content_store.get(ref)
 
     # --- 双路径（架构 7.2）---
 
