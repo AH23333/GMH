@@ -41,7 +41,7 @@
 
 ### B.【重】worker 初始上下文无事件——审计断链
 
-worker 启动时装配了什么上下文，**没有任何事件记录**。全词表核对（registry.py 31 词条）：无 worker 装配/上下文事件槽位；`assemble_select`（0002）只描述"主装配"。
+worker 启动时装配了什么上下文，**没有任何事件记录**。全词表核对（registry.py 29 词条）：无 worker 装配/上下文事件槽位；`assemble_select`（0002）只描述"主装配"。
 
 - 后果：worker 后来的一切输出，都依赖它启动时的上下文，但那个上下文**不可追溯**——"模型可见即已记录"的可复现性卖点在 super-agent 分支上第一个破口就在这里；
 - 对比：中介侧装配有 `assemble_select` 落盘（P1 决策先于调用），worker 侧的对应物缺失，不对称。
@@ -145,7 +145,7 @@ select spec 要防篡改就得进 prev_hash 覆盖面（进事件 payload → JC
 | 断言 | 取证点 |
 |---|---|
 | ContentRef 无切片位 | `src/harness/protocol/refs.py`（`extra="forbid"`, 字段恰三枚） |
-| 4010/4011 间无生命周期词位 | `src/harness/protocol/registry.py`（31 词条全表核对，amend/retract/revise 零命中） |
+| 4010/4011 间无生命周期词位 | `src/harness/protocol/registry.py`（29 词条全表核对，amend/retract/revise 零命中） |
 | 无 worker 装配事件槽位 | 同上（无 worker_context 类词条；0002 assemble_select 仅主装配） |
 | 孤儿 result 有、孤儿 handoff 无 | registry 2006 在册；warning_engine 仅真值表查表函数 |
 | 装配仅类型级过滤 | `src/harness/context/assemble_service.py`（候选 = `events_excluding_types(AUDIT_EVENT_TYPES)`，无主体参数） |
