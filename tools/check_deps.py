@@ -24,6 +24,11 @@ SRC = ROOT / "src" / "harness"
 #: runtime（L5，v0.17）同款放行：ModelPort/AgentLoop 以 SessionContext 为参数
 #: 类型；runtime 依赖 security（EgressProxyClient 注入）+ context（AssembleService
 #: 注入）+ versioning（EWS/PolicyRejected）+ governance（PDP 判定）在蓝图 §2 图内。
+#: integration（L6，v0.18）：L6 --> L5 为蓝图 §2 图内边；protocol 为 L0 纯类型层
+#: （各层先例，零依赖无反向边风险——CLI 构造 EventDraft/渲染需要值类型）；
+#: bootstrap/session 为顶层域例外——接入层职责=把已装配系统暴露给外部调用者，
+#: 装配调用（bootstrap）与值对象（session）不构成分层反向边（与 TOP_LEVEL
+#: 白名单同源；调用点从 main.py 平移而来，净增为零）。
 ALLOWED_IMPORTERS: dict[str, set[str]] = {
     "protocol": set(),
     "substrate": {"protocol"},
@@ -39,7 +44,7 @@ ALLOWED_IMPORTERS: dict[str, set[str]] = {
         "security",
         "session",
     },
-    "integration": {"runtime"},
+    "integration": {"runtime", "protocol", "bootstrap", "session"},
     "product": {"protocol", "versioning", "runtime", "integration"},
     "security": {"protocol"},
 }
