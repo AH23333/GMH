@@ -3,9 +3,9 @@
   "diagram_type": "lifecycle",
   "meta": {
     "title": "协议图 · 状态与事件",
-    "subtitle": "一次协议回合的完整生命周期 —— 转移标签即协议事件（29 词表内）",
+    "subtitle": "一次协议回合的完整生命周期 —— 图面零事件码，码见图下对照卡片",
     "locale": "zh-CN",
-    "output": "docs/loomy-found/协议图-2-状态与事件-2026-11-26.html",
+    "output": "docs/整理/绘制/协议图-2-状态与事件-2026-11-26.html",
     "animation": "trace",
     "quality_profile": "showcase"
   },
@@ -13,35 +13,35 @@
   "states": [
     { "id": "assemble_generate", "type": "start", "label": "装配与生成", "sublabel": "视图→草案", "tag": "回合", "step": "01" },
     { "id": "policy_gate", "type": "decision", "label": "检查", "sublabel": "允许/需审批/拒绝", "tag": "三路判定", "step": "03" },
-    { "id": "awaiting_approval", "type": "waiting", "label": "需审批", "sublabel": "3002 · 等用户裁决", "tag": "人机门" },
-    { "id": "tool_pairing", "type": "active", "label": "工具与委派", "sublabel": "4008 / 4010 配对中", "tag": "配对" },
+    { "id": "awaiting_approval", "type": "waiting", "label": "需审批", "sublabel": "等用户裁决", "tag": "人机门" },
+    { "id": "tool_pairing", "type": "active", "label": "工具与委派", "sublabel": "调用与委派配对中", "tag": "配对" },
     { "id": "investigating", "type": "waiting", "label": "调查中", "sublabel": "派 → verdict", "tag": "真值表" },
-    { "id": "judging", "type": "decision", "label": "判断与路由", "sublabel": "判断 · 3 → 路由 · 1", "tag": "中介判断", "step": "03" },
+    { "id": "judging", "type": "decision", "label": "判断与路由", "sublabel": "先判断后路由", "tag": "中介判断", "step": "03" },
     { "id": "appending", "type": "active", "label": "落盘", "sublabel": "prev_hash 定链", "tag": "入链", "step": "04" },
-    { "id": "blocked", "type": "failure", "label": "阻断", "sublabel": "2004 · verdict 证实", "tag": "真值表" },
-    { "id": "denied", "type": "failure", "label": "被拒", "sublabel": "3001 · 拒绝必审计", "tag": "策略拒绝" },
-    { "id": "orphan", "type": "failure", "label": "孤儿结果", "sublabel": "2006 · 配对失败", "tag": "配对异常" },
+    { "id": "blocked", "type": "failure", "label": "阻断", "sublabel": "verdict 证实", "tag": "真值表" },
+    { "id": "denied", "type": "failure", "label": "被拒", "sublabel": "拒绝必审计", "tag": "策略拒绝" },
+    { "id": "orphan", "type": "failure", "label": "孤儿结果", "sublabel": "配对失败", "tag": "配对异常" },
     { "id": "commit_gate", "type": "decision", "label": "提交门", "sublabel": "四臂校验", "tag": "语义边界", "step": "05" },
     { "id": "committed", "type": "success", "label": "已提交", "sublabel": "锚点 · trailer 五键", "tag": "终点", "step": "06" },
-    { "id": "commit_rejected", "type": "failure", "label": "提交拒绝", "sublabel": "3006 · 审计在册", "tag": "审计" }
+    { "id": "commit_rejected", "type": "failure", "label": "提交拒绝", "sublabel": "审计在册", "tag": "审计" }
   ],
   "transitions": [
     { "id": "assemble_generate-policy_gate", "from": "assemble_generate", "to": "policy_gate", "label": "草案产出" },
     { "id": "policy_gate-judging", "from": "policy_gate", "to": "judging", "label": "允许" },
-    { "id": "policy_gate-awaiting", "from": "policy_gate", "to": "awaiting_approval", "label": "需审批 · 3002", "variant": "security" },
-    { "id": "awaiting-judging", "from": "awaiting_approval", "to": "judging", "label": "已批 · 3003" },
-    { "id": "awaiting-denied", "from": "awaiting_approval", "to": "denied", "label": "拒绝 · 3001", "variant": "security" },
-    { "id": "judging-tool_pairing", "from": "judging", "to": "tool_pairing", "label": "工具 · 4008" },
+    { "id": "policy_gate-awaiting", "from": "policy_gate", "to": "awaiting_approval", "label": "需审批", "variant": "security" },
+    { "id": "awaiting-judging", "from": "awaiting_approval", "to": "judging", "label": "已批准" },
+    { "id": "awaiting-denied", "from": "awaiting_approval", "to": "denied", "label": "拒绝", "variant": "security" },
+    { "id": "judging-tool_pairing", "from": "judging", "to": "tool_pairing", "label": "工具调用" },
     { "id": "tool_pairing-judging", "from": "tool_pairing", "to": "judging", "label": "配对完成" },
-    { "id": "tool_pairing-orphan", "from": "tool_pairing", "to": "orphan", "label": "孤儿 · 2006", "variant": "security" },
-    { "id": "judging-appending", "from": "judging", "to": "appending", "label": "路由 · 1" },
-    { "id": "appending-investigating", "from": "appending", "to": "investigating", "label": "2001/2002", "variant": "dashed" },
-    { "id": "investigating-blocked", "from": "investigating", "to": "blocked", "label": "证实 · 2004", "variant": "security" },
+    { "id": "tool_pairing-orphan", "from": "tool_pairing", "to": "orphan", "label": "孤儿结果", "variant": "security" },
+    { "id": "judging-appending", "from": "judging", "to": "appending", "label": "路由" },
+    { "id": "appending-investigating", "from": "appending", "to": "investigating", "label": "报分歧", "variant": "dashed" },
+    { "id": "investigating-blocked", "from": "investigating", "to": "blocked", "label": "verdict 证实", "variant": "security" },
     { "id": "investigating-appending", "from": "investigating", "to": "appending", "label": "证伪 · 解除" },
-    { "id": "blocked-commit_gate", "from": "blocked", "to": "commit_gate", "label": "用户覆盖 · 2005", "variant": "dashed" },
+    { "id": "blocked-commit_gate", "from": "blocked", "to": "commit_gate", "label": "用户覆盖", "variant": "dashed" },
     { "id": "appending-commit_gate", "from": "appending", "to": "commit_gate", "label": "有新事件" },
     { "id": "commit_gate-committed", "from": "commit_gate", "to": "committed", "label": "通过" },
-    { "id": "commit_gate-commit_rejected", "from": "commit_gate", "to": "commit_rejected", "label": "拒绝 · 3006", "variant": "security" }
+    { "id": "commit_gate-commit_rejected", "from": "commit_gate", "to": "commit_rejected", "label": "拒绝", "variant": "security" }
   ],
   "cards": [
     {
@@ -77,6 +77,17 @@
       "items": [
         "无新事件 / 无锚点 / 锚点失效 / 已重放 → 各自 fail-closed 拒绝 → 3006 审计在册。",
         "通过则锚点推进，commit trailer 五键（Event-Seq / Event-Uuid / Event-Writer / Event-Note / X-Note）即锚点。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "事件码对照（图外全量）",
+      "items": [
+        "主链：装配选择 0002 / 生成型输出 0003 / 路由决策 0001。",
+        "审批线：需审批 3002 / 已批准 3003 / 拒绝 3001 —— 细图-3 审批流。",
+        "配对线：工具对 4008→4009 / 委派对 4010→4011 / 孤儿 2006、2007 —— 细图-4 调用与委派配对。",
+        "真值表线：报分歧 2001/2002 / 证实阻断 2004 / 用户覆盖 2005 —— 细图-5 真值表裁决。",
+        "提交线：提交拒绝 3006 —— 细图-6 提交锚点；完整性与重放见细图-7。"
       ]
     }
   ]
