@@ -1,10 +1,11 @@
 """check_diagram_matrix_parity.py — 梳理评审文档一致性对账尺（七项）。
 
 检查：① 四角色模板图图面零事件码（rev23 拍板：码只出现在图下清单，由 ⑥ 与矩阵对账）
-     ② §3.1 词表 = ③ §3.2 矩阵 = ④ §3 事件图（编号集三方全等，56）
+     ② §3.1 词表 = ③ §3.2 矩阵 = ④ §3 事件图（编号集三方全等，52）
      ⑤ §2 权限模型：角色行所用字母 ⊆ 字母表封闭集；角色行所用域名 ⊆ 域名封闭集
-     ⑥ 四角色清单三列（●/◎/○）= 矩阵对应列逐格全等（●/◎ 另验条数）
-     ⑦ 兜底静态：0998 词表行含 misc_captured+原述类型名；x999 五行状态=预留
+     ⑥ 四角色清单两列（●/○）= 矩阵对应列逐格全等（●/○ 另验条数）
+     ⑦ 兜底静态：0998 词表行含 misc_captured+原述类型名；3999 词表行=段落调整
+        （section_adjusted+升号留痕）
 零依赖：python tools/check_diagram_matrix_parity.py；exit 0=绿 1=红。
 """
 import io, re, pathlib, sys
@@ -16,7 +17,7 @@ fail = []
 # ---- 矩阵 ----
 matrix = []
 for l in s.splitlines():
-    if l.startswith('| ') and l.count('|') == 7 and re.search(r'●|◎|○|—', l):
+    if l.startswith('| ') and l.count('|') == 7 and re.search(r'●|○|—', l):
         c = [x.strip() for x in l.strip('|').split('|')]
         if c[0].startswith(('编号', '---')):
             continue
@@ -53,7 +54,7 @@ print(f'{"PASS" if ok234 else "FAIL"} ②③④三方对账 词表={len(voc)} �
 
 # ---- ⑤ 权限模型（语法约定：角色行每段 = 域:字母串(注)；字母串只含字母表；域名只在封闭集取）----
 sec2 = s.split('## 2. 权限码')[1].split('### 2.1')[0]
-ALPHABET = set('rwmxdscgaonG') | {'y'}  # y=回填；n=显式空段
+ALPHABET = set('rwmxdscgaoG') | {'y'}  # y=回填
 DOMAINS = {'self', 'file', 'tools', 'skill', 'view', 'delegate', 'task', 'unit', 'batch',
            'git', 'runtime', 'audit', 'all'}
 extra_chars, bad_doms = set(), set()
@@ -85,10 +86,9 @@ if not ok5:
 print(f'{"PASS" if ok5 else "FAIL"} ⑤权限模型 字母表={"".join(sorted(ALPHABET))} '
       f'越界字母={extra_chars} 越界/语法问题={bad_doms}')
 
-# ---- ⑥ 清单三列 = 矩阵列（●/◎/○ 逐格全等；●/◎ 条数另验）----
+# ---- ⑥ 清单两列 = 矩阵列（●/○ 逐格全等；条数另验）----
 sec_starts = [s.index(r[0]) for r in ROLES]
 BULLETS = {'●': r'- \*\*自身落账 ●（(\d+) 条）\*\*：([^\n]+)',
-           '◎': r'- \*\*他方代写 ◎（(\d+) 条，[^）]+）\*\*：([^\n]+)',
            '○': r'- \*\*对象位 ○（(\d+) 条，账在他方）\*\*：([^\n]+)'}
 for k, (sec, col) in enumerate(ROLES):
     i0 = sec_starts[k]
@@ -106,24 +106,22 @@ for k, (sec, col) in enumerate(ROLES):
         if got != colsets[m]:
             fail.append(f'⑥{sec} 清单{m} 缺={sorted(colsets[m] - got)} 多={sorted(got - colsets[m])}')
             ok6 = False
-        elif m in ('●', '◎') and int(mm.group(1)) != len(got):
+        elif int(mm.group(1)) != len(got):
             fail.append(f'⑥{sec} 清单{m} 条数{mm.group(1)}≠实点{len(got)}')
             ok6 = False
-    print(f'{"PASS" if ok6 else "FAIL"} ⑥{sec} ●={len(colsets["●"])} ◎={len(colsets["◎"])} ○={len(colsets["○"])}')
+    print(f'{"PASS" if ok6 else "FAIL"} ⑥{sec} ●={len(colsets["●"])} ○={len(colsets["○"])}')
 
 # ---- ⑦ 兜底静态 ----
 row998 = [l for l in sec31.splitlines() if l.startswith('| 0998 |')]
 ok998 = len(row998) == 1 and 'misc_captured' in row998[0] and '原述类型名' in row998[0]
-resv = {c: [l for l in sec31.splitlines() if l.startswith(f'| {c} | ')]
-        for c in ('0999', '1999', '2999', '3999', '4999')}
-okresv = all(len(v) == 1 and '| 预留 |' in v[0] for v in resv.values())
+row3999 = [l for l in sec31.splitlines() if l.startswith('| 3999 |')]
+ok3999 = len(row3999) == 1 and 'section_adjusted' in row3999[0] and '升号留痕' in row3999[0]
 if not ok998:
     fail.append('⑦0998 词表行缺 misc_captured/原述类型名（或行缺失/重复）')
-if not okresv:
-    bad = [c for c, v in resv.items() if not (len(v) == 1 and '| 预留 |' in v[0])]
-    fail.append(f'⑦段预留行状态≠预留或缺行: {bad}')
-print(f'{"PASS" if ok998 and okresv else "FAIL"} ⑦兜底静态 0998字段={"OK" if ok998 else "缺"} '
-      f'预留五行={"OK" if okresv else "缺"}')
+if not ok3999:
+    fail.append('⑦3999 词表行缺 section_adjusted/升号留痕（或行缺失/重复）')
+print(f'{"PASS" if ok998 and ok3999 else "FAIL"} ⑦兜底静态 0998字段={"OK" if ok998 else "缺"} '
+      f'3999留痕词={"OK" if ok3999 else "缺"}')
 
 print('blocks=', len(re.findall(r'```mermaid\n([\s\S]*?)```', s)))
 if fail:
