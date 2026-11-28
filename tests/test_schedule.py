@@ -199,7 +199,9 @@ class TestPlanDue:
         assert plan_due(self._plan(_EVERY_MIN_CRON, now - 120_000), now) is True
 
     def test_cron_future_match_not_due(self) -> None:
+        # 锚定分钟中段：now 落分钟头 10 秒时 last_run 落上分钟尾，本分钟匹配已到会翻转判定
         now = int(time.time() * 1000)
+        now = now - (now % 60_000) + 30_000
         assert plan_due(self._plan(_EVERY_MIN_CRON, now - 10_000), now) is False
 
     def test_unknown_trigger_not_due(self) -> None:
