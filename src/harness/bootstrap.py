@@ -37,6 +37,8 @@ from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
 from harness.protocol.refs import ApprovalRef
+from harness.runtime.delegate_runtime import DelegateRuntime
+from harness.runtime.session_runtime import SessionRuntime
 from harness.session import SessionContext
 from harness.substrate.clock import LocalHlc
 from harness.substrate.content_store import FsContentStore
@@ -116,6 +118,7 @@ class App:
     token_estimator: TokenEstimator
     view_builder: ViewBuilder
     assemble: AssembleService
+    delegate: DelegateRuntime
     writer_id: str
 
 
@@ -199,6 +202,14 @@ def bootstrap(
     assemble_service = AssembleService(
         query, content_store, view_builder, token_estimator, ews
     )
+    session_runtime = SessionRuntime(root)  # 运行态锁件（worker_alive 死亡判定信号源）
+    delegate = DelegateRuntime(
+        ews=ews,
+        query=query,
+        taskbook_exists=_taskbook_exists_in_store(root),
+        worker_alive=session_runtime.is_alive,
+        delegator_check=lambda _writer: True,  # 阶段 0 挂位：4010 发起权由 PEP 承接（域表接入后）
+    )
     return App(
         root=root,
         clock=clock,
@@ -219,8 +230,23 @@ def bootstrap(
         token_estimator=token_estimator,
         view_builder=view_builder,
         assemble=assemble_service,
+        delegate=delegate,
         writer_id=writer_id,
     )
+
+
+def _taskbook_exists_in_store(root: Path):
+    """任务书引用 → 对象库存在判定（H-H1 接线）：ref 形如裸 hash 或
+    `sha256:` 前缀，落 `objects/` 下同名文件即真；路径逃逸形（分隔符/
+    点段）恒 False（fail-closed）。"""
+
+    def check(ref: str) -> bool:
+        name = ref[7:] if ref.startswith("sha256:") else ref
+        if not name or "/" in name or "\\" in name or name in (".", ".."):
+            return False
+        return (root / "objects" / name).is_file()
+
+    return check
 
 
 def commit_and_record(

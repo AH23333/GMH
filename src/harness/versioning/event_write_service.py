@@ -28,7 +28,7 @@
 """
 
 import json
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 import uuid_utils
 
@@ -167,7 +167,48 @@ class EventWriteService:
         decision = self._pep.check(event, session)
         if decision.result != "allow":
             raise PolicyRejected(decision)
+        self._w5_check_uniqueness(event)
         return self._append(event, session, decision)
+
+    # --- W5 触发器校验·唯一性（二次 §3.2 四校验表）---
+
+    #: (开启词码, 关闭词码, payload id 键)
+    _W5_PAIRS: ClassVar[dict[int, tuple[str, str, str]]] = {
+        4003: ("4003", "4004", "unit_id"),
+        4005: ("4005", "4006", "batch_id"),
+    }
+
+    def _w5_check_uniqueness(self, event: EventDraft) -> None:
+        """唯一性：4003/4005 的 unit_id/batch_id 不得与**未关闭的同类**冲突
+        ——拒绝开启（先于动作，整笔不落账；W5 其余三校验随投影批次）。
+
+        扫全分片按 HLC 全序归并折叠开/关态（append-only 后写覆盖）；
+        无 id 值不校验（schema 面职责，W5 只管同类冲突）。
+        """
+        spec = resolve_event_type(event.event_type)
+        pair = self._W5_PAIRS.get(spec.code)
+        if pair is None:
+            return
+        open_word, close_word, id_key = pair
+        identifier = (event.payload or {}).get(id_key)
+        if not isinstance(identifier, str) or not identifier:
+            return
+        related: list[tuple[HLC, str]] = []
+        for writer_id in self._event_store.writer_ids():
+            for ev in self._event_store.read_shard(writer_id):
+                if ev.event_type in (open_word, close_word):
+                    value = (ev.payload or {}).get(id_key)
+                    if value == identifier:
+                        related.append((ev.hlc, ev.event_type))
+        is_open = False
+        for _, word in sorted(related):
+            is_open = word == open_word
+        if is_open:
+            msg = (
+                f"W5 唯一性：{spec.code_str} 的 {id_key}={identifier!r} "
+                f"存在未关闭的同类（二次 §3.2 唯一性校验——拒绝开启）"
+            )
+            raise ValueError(msg)
 
     def append_event_audit(
         self,
