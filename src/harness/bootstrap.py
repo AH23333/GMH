@@ -20,6 +20,7 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import uuid_utils
@@ -527,6 +528,275 @@ def config_set(app: App, session: SessionContext, key: str, value: str) -> str:
         session,
     )
     return receipt.affected_event_ids[0]
+
+
+# --- 定时任务计划（批次 G-G2）---
+
+#: 计划键前缀（0998 config 流上）：schedule/<name>
+SCHEDULE_KEY_PREFIX = "schedule/"
+
+#: 逐分钟找 cron 匹配的上限（防"2 月 30 日"类永不匹配表达式死循环；一年余量）
+_CRON_SCAN_LIMIT_MINUTES = 366 * 24 * 60
+
+
+@dataclass(frozen=True)
+class SchedulePlan:
+    """定时任务计划（0998 流上每计划最新态的解析形）。"""
+
+    name: str
+    writer_id: str
+    trigger: dict[str, JSONValue]
+    budget: int | None
+    model: str | None
+    cancelled: bool
+    last_run_ms: int | None
+    note: str | None
+
+
+def _parse_cron_field(field: str, lo: int, hi: int) -> set[int]:
+    """cron 单字段解析（* , - / 四语法；Vixie 语义；坏字段抛 ValueError）。"""
+    values: set[int] = set()
+    for part in field.split(","):
+        step = 1
+        if "/" in part:
+            part, step_text = part.split("/", 1)
+            step = int(step_text)
+            if step <= 0:
+                msg = f"cron 步长须为正: {field!r}"
+                raise ValueError(msg)
+        if part == "*":
+            start, end = lo, hi
+        elif "-" in part:
+            a, b = part.split("-", 1)
+            start, end = int(a), int(b)
+        else:
+            start = int(part)
+            end = hi if step != 1 else start
+        if not (lo <= start <= hi and lo <= end <= hi):
+            msg = f"cron 字段越界: {field!r}（合法 {lo}-{hi}）"
+            raise ValueError(msg)
+        values.update(range(start, end + 1, step))
+    if not values:
+        msg = f"cron 字段空集: {field!r}"
+        raise ValueError(msg)
+    return values
+
+
+def cron_matches(expr: str, moment: "datetime") -> bool:
+    """五字段 cron（分 时 日 月 周）匹配判定；日/周均受限时 POSIX OR 语义。"""
+    fields = expr.split()
+    if len(fields) != 5:
+        msg = f"cron 表达式须五字段（分 时 日 月 周）: {expr!r}"
+        raise ValueError(msg)
+    minute_f, hour_f, dom_f, month_f, dow_f = fields
+    if moment.minute not in _parse_cron_field(minute_f, 0, 59):
+        return False
+    if moment.hour not in _parse_cron_field(hour_f, 0, 23):
+        return False
+    if moment.month not in _parse_cron_field(month_f, 1, 12):
+        return False
+    dom_ok = moment.day in _parse_cron_field(dom_f, 1, 31)
+    # cron 周日=0；Python Monday=0 → (weekday+1)%7 换算
+    dow_ok = (moment.weekday() + 1) % 7 in _parse_cron_field(dow_f, 0, 6)
+    if dom_f != "*" and dow_f != "*":
+        return dom_ok or dow_ok
+    return dom_ok and dow_ok
+
+
+def cron_next_match_ms(expr: str, after_ms: int) -> int | None:
+    """after_ms 之后第一个匹配时刻（毫秒时间戳；本地时；上限内无匹配返回 None）。"""
+    start = (
+        datetime.fromtimestamp(after_ms / 1000)
+        .replace(second=0, microsecond=0)
+        + timedelta(minutes=1)
+    )
+    for i in range(_CRON_SCAN_LIMIT_MINUTES):
+        moment = start + timedelta(minutes=i)
+        if cron_matches(expr, moment):
+            return int(moment.timestamp() * 1000)
+    return None
+
+
+def _check_schedule_writer(writer_id: str) -> None:
+    """计划目标 writer 白名单（拉起侧 PEP/PDP 仍会拦非法 writer，此处 fail-fast）。"""
+    if writer_id in (DEFAULT_WRITER, "intermediary") or writer_id.startswith("worker-"):
+        return
+    msg = f"计划 writer {writer_id!r} 不在会话白名单（main/intermediary/worker-*）"
+    raise ValueError(msg)
+
+
+def _validate_schedule_trigger(trigger: dict[str, JSONValue]) -> None:
+    """触发式校验：interval（正分钟数）或 cron（五字段可解析）。"""
+    kind = trigger.get("kind")
+    if kind == "interval":
+        minutes = trigger.get("interval_minutes")
+        if not isinstance(minutes, int) or minutes <= 0:
+            msg = "interval 触发式须带正整数 interval_minutes"
+            raise ValueError(msg)
+    elif kind == "cron":
+        expr = trigger.get("expr")
+        if not isinstance(expr, str):
+            msg = "cron 触发式须带字符串 expr"
+            raise ValueError(msg)
+        for moment in (
+            datetime(2026, 1, 1, 0, 0),
+            datetime(2026, 6, 15, 12, 30),
+        ):
+            cron_matches(expr, moment)
+    else:
+        msg = f"未知触发式 kind: {kind!r}（interval|cron）"
+        raise ValueError(msg)
+
+
+def scan_schedule_plans(app: App) -> dict[str, SchedulePlan]:
+    """扫 0998 流取每计划最新态（append-only：后写覆盖先写；坏记录跳过）。"""
+    plans: dict[str, SchedulePlan] = {}
+    for event in app.query.events_of_type("0998"):
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        key = payload.get("key")
+        value = payload.get("value")
+        if not isinstance(key, str) or not key.startswith(SCHEDULE_KEY_PREFIX):
+            continue
+        name = key[len(SCHEDULE_KEY_PREFIX) :]
+        if not name or not isinstance(value, str):
+            continue
+        try:
+            obj = json.loads(value)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        trigger = obj.get("trigger")
+        budget = obj.get("budget")
+        last_run = obj.get("last_run_ms")
+        plans[name] = SchedulePlan(
+            name=name,
+            writer_id=str(obj.get("writer_id") or DEFAULT_WRITER),
+            trigger=trigger if isinstance(trigger, dict) else {},
+            budget=budget if isinstance(budget, int) else None,
+            model=obj.get("model") if isinstance(obj.get("model"), str) else None,
+            cancelled=bool(obj.get("cancelled", False)),
+            last_run_ms=last_run if isinstance(last_run, int) else None,
+            note=obj.get("note") if isinstance(obj.get("note"), str) else None,
+        )
+    return plans
+
+
+def plan_due(plan: SchedulePlan, now_ms: int) -> bool:
+    """到期判定：interval=距 last_run 超过间隔（无 last_run 即到期）；
+    cron=last_run 之后存在匹配时刻且已到达（错过合并为一次触发）。"""
+    kind = plan.trigger.get("kind")
+    if kind == "interval":
+        minutes = plan.trigger.get("interval_minutes")
+        if not isinstance(minutes, int) or minutes <= 0:
+            return False
+        if plan.last_run_ms is None:
+            return True
+        return now_ms - plan.last_run_ms >= minutes * 60_000
+    if kind == "cron":
+        expr = plan.trigger.get("expr")
+        if not isinstance(expr, str):
+            return False
+        base_ms = plan.last_run_ms if plan.last_run_ms is not None else now_ms - 60_000
+        next_ms = cron_next_match_ms(expr, base_ms)
+        return next_ms is not None and next_ms <= now_ms
+    return False
+
+
+def schedule_create(app: App, session: SessionContext, args: dict[str, JSONValue]) -> str:
+    """工具语义：创建/更新定时任务计划（0998 收录；计划 writer 默认创建者自身）。"""
+    name = args.get("name")
+    if not isinstance(name, str) or not name or "/" in name:
+        msg = "schedule_create 须带非空 name（不含 /）"
+        raise ValueError(msg)
+    writer_id = args.get("writer_id")
+    if not isinstance(writer_id, str) or not writer_id:
+        writer_id = session.writer_id
+    _check_schedule_writer(writer_id)
+    trigger = args.get("trigger")
+    if not isinstance(trigger, dict):
+        msg = "schedule_create 须带 trigger 对象（{kind: interval|cron, ...}）"
+        raise ValueError(msg)
+    _validate_schedule_trigger(trigger)
+    budget = args.get("budget")
+    model = args.get("model")
+    note = args.get("note")
+    obj: dict[str, JSONValue] = {
+        "name": name,
+        "writer_id": writer_id,
+        "trigger": trigger,
+        "budget": budget if isinstance(budget, int) else None,
+        "model": model if isinstance(model, str) else None,
+        "cancelled": False,
+        "last_run_ms": None,
+        "note": note if isinstance(note, str) else None,
+    }
+    config_set(app, session, SCHEDULE_KEY_PREFIX + name, json.dumps(obj, ensure_ascii=False))
+    trigger_text = json.dumps(trigger, ensure_ascii=False)
+    return f"created schedule/{name}（writer={writer_id}，trigger={trigger_text}）"
+
+
+def schedule_cancel(app: App, session: SessionContext, args: dict[str, JSONValue]) -> str:
+    """工具语义：取消计划（最新态重写 cancelled=true；账上历史保留）。"""
+    name = args.get("name")
+    if not isinstance(name, str) or not name:
+        msg = "schedule_cancel 须带 name"
+        raise ValueError(msg)
+    plan = scan_schedule_plans(app).get(name)
+    if plan is None:
+        msg = f"计划 {name!r} 不存在（先 schedule_create）"
+        raise ValueError(msg)
+    if plan.cancelled:
+        return f"schedule/{name} 已是取消态（幂等）"
+    obj: dict[str, JSONValue] = {
+        "name": plan.name,
+        "writer_id": plan.writer_id,
+        "trigger": plan.trigger,
+        "budget": plan.budget,
+        "model": plan.model,
+        "cancelled": True,
+        "last_run_ms": plan.last_run_ms,
+        "note": plan.note,
+    }
+    config_set(app, session, SCHEDULE_KEY_PREFIX + name, json.dumps(obj, ensure_ascii=False))
+    return f"cancelled schedule/{plan.name}"
+
+
+def schedule_list(
+    app: App, session: SessionContext, args: dict[str, JSONValue]
+) -> str:
+    """工具语义：只读列当前计划清单（含取消态标记）。"""
+    plans = scan_schedule_plans(app)
+    if not plans:
+        return "（无定时任务计划）"
+    lines = []
+    for plan in sorted(plans.values(), key=lambda p: p.name):
+        state = "已取消" if plan.cancelled else "生效中"
+        last_run = "未运行" if plan.last_run_ms is None else f"last_run={plan.last_run_ms}"
+        lines.append(
+            f"schedule/{plan.name}: writer={plan.writer_id} trigger="
+            f"{json.dumps(plan.trigger, ensure_ascii=False)} [{state}] {last_run}"
+        )
+    return "\n".join(lines)
+
+
+def mark_schedule_run(
+    app: App, session: SessionContext, plan: SchedulePlan, now_ms: int
+) -> str:
+    """tick 侧记录触发（最新态重写 last_run_ms；下次到期判定依据）。"""
+    obj: dict[str, JSONValue] = {
+        "name": plan.name,
+        "writer_id": plan.writer_id,
+        "trigger": plan.trigger,
+        "budget": plan.budget,
+        "model": plan.model,
+        "cancelled": plan.cancelled,
+        "last_run_ms": now_ms,
+        "note": plan.note,
+    }
+    return config_set(
+        app, session, SCHEDULE_KEY_PREFIX + plan.name, json.dumps(obj, ensure_ascii=False)
+    )
 
 
 def unfreeze_writer(

@@ -23,11 +23,14 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import uuid_utils
 
 from harness.bootstrap import (
+    DEFAULT_WRITER,
+    App,
     PolicyRejected,
     bootstrap,
     commit_and_record,
@@ -37,10 +40,16 @@ from harness.bootstrap import (
     init_repo,
     make_orchestrator,
     mark_anchor,
+    mark_schedule_run,
     new_session,
     override_decision,
+    plan_due,
     record_replay_findings,
     recover_torn_tails,
+    scan_schedule_plans,
+    schedule_cancel,
+    schedule_create,
+    schedule_list,
     unfreeze_writer,
     user_inject,
 )
@@ -52,6 +61,7 @@ from harness.protocol.receipt import Receipt
 from harness.protocol.refs import ContentRef
 from harness.runtime.factory import make_agent_runtime
 from harness.runtime.session_runtime import SessionBusyError, SessionRuntime
+from harness.runtime.tool_dispatcher import Tool
 
 VERSION = "0.1.0"
 
@@ -76,12 +86,30 @@ def main(argv: list[str] | None = None) -> int:
     assemble = sub.add_parser("assemble", help="手动装配（决策落 assemble_select，P1）")
     assemble.add_argument("path", nargs="?", default=".")
     assemble.add_argument("--budget", type=int, default=DEFAULT_ASSEMBLE_BUDGET, help="预算字符数")
+    tick = sub.add_parser(
+        "tick",
+        help="定时拉起分派（读 0998 计划→到期判定→拉起 run；定时器在外 cron/任务计划）",
+    )
+    tick.add_argument("path", nargs="?", default=".")
+    tick.add_argument(
+        "--api-key", default=None, help="拉起 run 的 API key（或环境变量 BAILU_API_KEY）"
+    )
+    tick.add_argument(
+        "--credentials",
+        default=None,
+        help="拉起 run 的仓库外凭据 JSON 文件（FileCredentialStore 形态）",
+    )
     run = sub.add_parser(
         "run", help="跑一个 AgentLoop 回合（真调模型；凭据经参数/环境变量/仓库外文件）"
     )
     run.add_argument("path", nargs="?", default=".")
     run.add_argument("--budget", type=int, default=DEFAULT_ASSEMBLE_BUDGET, help="装配预算字符数")
     run.add_argument("--model", default=None, help="模型名（默认 bailu-2.7-free）")
+    run.add_argument(
+        "--writer",
+        default=None,
+        help="会话 writer 身份（默认 main；定时拉起多会话时指定，D1 锁按此互斥）",
+    )
     run_mx = run.add_mutually_exclusive_group()
     run_mx.add_argument("--api-key", default=None, help="API key（或环境变量 BAILU_API_KEY）")
     run_mx.add_argument(
@@ -197,7 +225,9 @@ def _dispatch(args: argparse.Namespace) -> int:
     if command == "assemble":
         return _cmd_assemble(args.path, args.budget)
     if command == "run":
-        return _cmd_run(args.path, args.budget, args.model, args.api_key, args.credentials)
+        return _cmd_run(
+            args.path, args.budget, args.model, args.api_key, args.credentials, args.writer
+        )
     if command == "commit":
         return _cmd_commit(args.path, args.message)
     if command in ("approve", "deny"):
@@ -234,6 +264,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
     if command == "worker-request":
         return _cmd_worker_request(args.path, args.writer_id, args.draft_file)
+    if command == "tick":
+        return _cmd_tick(args.path, args.api_key, args.credentials)
     return 0
 
 
@@ -305,12 +337,22 @@ def _cmd_assemble(path: str, budget: int) -> int:
     return 0
 
 
+def _schedule_tools(app: App) -> dict[str, Tool]:
+    """run 会话可调的定时任务工具三件（批次 G-G2；AI 经工具创建/取消/查询计划）。"""
+    return {
+        "schedule_create": lambda args, session: schedule_create(app, args, session),
+        "schedule_cancel": lambda args, session: schedule_cancel(app, args, session),
+        "schedule_list": lambda args, session: schedule_list(app, args, session),
+    }
+
+
 def _cmd_run(
     path: str,
     budget: int,
     model_name: str | None,
     api_key: str | None,
     credentials: str | None,
+    writer: str | None = None,
 ) -> int:
     env_key = os.environ.get("BAILU_API_KEY") or None
     if credentials is not None:
@@ -328,14 +370,30 @@ def _cmd_run(
     else:
         msg = "缺少凭据：--credentials <仓库外文件> 或 --api-key <key>（或环境变量 BAILU_API_KEY）"
         raise ValueError(msg)
-    app = bootstrap(path)
-    session = new_session(app)
-    work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
-    factory_kwargs: dict[str, object] = {"work_dir": work_dir, **credential_kwargs}
-    if model_name is not None:
-        factory_kwargs["model_name"] = model_name
-    with make_agent_runtime(app, **factory_kwargs) as runtime:  # type: ignore[arg-type]
-        outcome = runtime.loop.run_turn(budget, session)
+    session_writer = writer if writer is not None else DEFAULT_WRITER
+    app = bootstrap(path, writer_id=session_writer)
+    lock = SessionRuntime(Path(path)).acquire(session_writer)
+    try:
+        if lock.takeover:
+            takeover_session = new_session(app)
+            app.ews.append_event_audit(
+                "agent_restarted",
+                {"writer_id": session_writer, "pid": os.getpid()},
+                takeover_session,
+            )
+        session = new_session(app)
+        work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
+        factory_kwargs: dict[str, object] = {
+            "work_dir": work_dir,
+            "tools": _schedule_tools(app),
+            **credential_kwargs,
+        }
+        if model_name is not None:
+            factory_kwargs["model_name"] = model_name
+        with make_agent_runtime(app, **factory_kwargs) as runtime:  # type: ignore[arg-type]
+            outcome = runtime.loop.run_turn(budget, session)
+    finally:
+        lock.release()
     print(
         f"TurnOutcome: judgment={outcome.judgment_uuid}"
         f" tool_rounds={outcome.tool_rounds} denials={outcome.denials}"
@@ -348,6 +406,44 @@ def _cmd_run(
         text = app.content_store.get(ContentRef(hash=output_hash, kind="text")).decode("utf-8")
         print(f"模型输出（{len(text)} 字符）:")
         print(text)
+    return 0
+
+
+def _cmd_tick(path: str, api_key: str | None, credentials: str | None) -> int:
+    """定时拉起分派（批次 G-G2）：读 0998 计划→到期判定→逐计划拉起 run。
+
+    定时器在外（cron/任务计划定时调本命令；harness 不引入 daemon——G1 哲学）；
+    本命令幂等：无到期计划零动作零落账；拉起走 _cmd_run（凭据经参数/环境
+    变量——外部 cron 行配 BAILU_API_KEY 或 --credentials；D1 锁互斥+takeover
+    4020+PEP 全管线）；先拉起后记 last_run（重复触发优于丢失——拉起事件流
+    本身在账可审）。
+    """
+    app = bootstrap(path)
+    session = new_session(app)
+    plans = scan_schedule_plans(app)
+    now_ms = int(time.time() * 1000)
+    due_count = 0
+    for plan in sorted(plans.values(), key=lambda p: p.name):
+        if plan.cancelled:
+            continue
+        try:
+            due = plan_due(plan, now_ms)
+        except ValueError as err:
+            print(f"tick: 计划 {plan.name} 触发式非法，跳过: {err}", file=sys.stderr)
+            continue
+        if not due:
+            continue
+        due_count += 1
+        budget = plan.budget if plan.budget is not None else DEFAULT_ASSEMBLE_BUDGET
+        print(f"tick: 计划 {plan.name} 到期，拉起会话 {plan.writer_id}")
+        try:
+            _cmd_run(path, budget, plan.model, api_key, credentials, writer=plan.writer_id)
+            mark_schedule_run(app, session, plan, now_ms)
+            print(f"tick: 计划 {plan.name} 已拉起（last_run={now_ms}）")
+        except (ValueError, SessionBusyError, PolicyRejected) as err:
+            print(f"tick: 计划 {plan.name} 拉起失败: {err}", file=sys.stderr)
+    if due_count == 0:
+        print("tick: 无到期计划")
     return 0
 
 
