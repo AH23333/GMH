@@ -10,9 +10,9 @@ reason_code 以协议名为准（D9），全集=二次设计 §5.1 迁移表（�
   approval-rejected 移除——否决=3013 approval_denied 独立词位（A6），不再以 reason 落 3001；
   unit-not-closed 移除（协议未登记；关闭校验失败经 3006 findings 承载）。
 
-AUDIT_EVENT_TYPES=审计出口（W3）承载词位集（A2 扩容，24 词=编排列 21 ∪ {3001-3003}）：
+AUDIT_EVENT_TYPES=审计出口（W3）承载词位集（A2 扩容，27 词=编排列 24 ∪ {3001-3003}）：
   3001-3003 角色自落（actor 分片，A7 迁移）；3004-3013 治理/审计词（_audit 保留分片）；
-  系统观测词 11 → orchestrator 分片。物理分落由写入服务 W3 按本集+词位执行（四次 §3.7）。
+  系统观测词 14 → orchestrator 分片。物理分落由写入服务 W3 按本集+词位执行（四次 §3.7）。
 """
 
 from typing import Literal
@@ -75,6 +75,10 @@ AUDIT_EVENT_TYPES: tuple[str, ...] = (
     "snapshot_discarded",
     "anchor_marked",
     "agent_restarted",
+    # 系统观测词 +3（批次 G-G3 升号 R-7：0998 schedule 系收录 → 三词位，orchestrator 分片）
+    "schedule_created",
+    "schedule_cancelled",
+    "schedule_triggered",
 )
 
 #: 审计专属保留 writer（LF-02/_ 前缀命名空间）：3004-3013 落 events/_audit.jsonl——

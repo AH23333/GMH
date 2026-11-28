@@ -1,7 +1,7 @@
 {
  "source": "梳理评审与细化-2026-11-26.md#§3.1",
- "rev": "6221917",
- "generated_at": "2026-11-28",
+ "rev": "78c57c0",
+ "generated_at": "2026-11-29",
  "words": [
   {
    "code": "0001",
@@ -59,6 +59,45 @@
    "code": "0005",
    "zh": "空响应记录",
    "en": "model_call_empty",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "0006",
+   "zh": "定时计划收录",
+   "en": "schedule_created",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "0007",
+   "zh": "定时计划取消",
+   "en": "schedule_cancelled",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "0008",
+   "zh": "定时计划触发",
+   "en": "schedule_triggered",
    "kind": "deterministic",
    "attribution": {
     "common": "○",

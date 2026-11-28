@@ -44,7 +44,7 @@ def _sidecar_words() -> list[dict]:
 
 def test_sidecar_base() -> None:
     words = _sidecar_words()
-    assert len(words) == 54
+    assert len(words) == 57
     gen = {w["code"] for w in words if w["kind"] == "generated"}
     assert gen == {"0003", "1002", "1003", "4008", "4011"}  # N4 派生集
 
@@ -62,10 +62,10 @@ def test_registry_matches_sidecar() -> None:
 
 
 def test_counts_and_wire_codes() -> None:
-    assert len(EVENT_TYPES) == 54
-    assert len(EVENT_TYPES_BY_CODE) == 54
-    assert len(EVENT_TYPES_BY_CODE_STR) == 54
-    assert len(EVENT_CODES) == 54
+    assert len(EVENT_TYPES) == 57
+    assert len(EVENT_TYPES_BY_CODE) == 57
+    assert len(EVENT_TYPES_BY_CODE_STR) == 57
+    assert len(EVENT_CODES) == 57
     assert all(len(c) == 4 for c in EVENT_CODES)  # wire=四位补零串（偏移台账-02）
 
 
@@ -99,14 +99,14 @@ def test_resolve_three_keys() -> None:
 
 
 def test_audit_whitelist_parity() -> None:
-    """A2 扩容：审计出口承载词位集 24 = 编排列 21（orchestrator ●）∪ {3001-3003}。"""
+    """A2 扩容+G-G3 升号：审计出口承载词位集 27 = 编排列 24（orchestrator ●）∪ {3001-3003}。"""
     orchestrator = {
         spec.en for spec in EVENT_TYPES.values()
         if spec.attribution["orchestrator"] == "●"
     }
     actor_audit = {"pep_denied", "approval_required", "approval_granted"}
     assert set(AUDIT_EVENT_TYPES) == orchestrator | actor_audit
-    assert len(AUDIT_EVENT_TYPES) == 24
+    assert len(AUDIT_EVENT_TYPES) == 27
     assert all(t in EVENT_TYPES for t in AUDIT_EVENT_TYPES)
 
 

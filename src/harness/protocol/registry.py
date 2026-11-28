@@ -43,6 +43,9 @@ _SPECS: tuple[EventTypeSpec, ...] = (
     EventTypeSpec(code=3, code_str="0003", en="generated_output", zh="生成型输出", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=4, code_str="0004", en="model_call_failed", zh="调用失败", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=5, code_str="0005", en="model_call_empty", zh="空响应记录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=6, code_str="0006", en="schedule_created", zh="定时计划收录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=7, code_str="0007", en="schedule_cancelled", zh="定时计划取消", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=8, code_str="0008", en="schedule_triggered", zh="定时计划触发", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=1001, code_str="1001", en="compression_requested", zh="压缩申请", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=1002, code_str="1002", en="compression_summary", zh="压缩执行", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=1003, code_str="1003", en="probe_questions", zh="基线题组", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
@@ -129,12 +132,12 @@ def resolve_event_type(key: str) -> EventTypeSpec:
 
 
 def verify_registry() -> None:
-    """结构自检（纯内存，无 IO）：号段齐全 6+5+8+14+21=54、编号唯一、生成型基数=5、
+    """结构自检（纯内存，无 IO）：号段齐全 9+5+8+14+21=57、编号唯一、生成型基数=5、
     类列↔EventKind 一致、归属矩阵行五角色齐备。加载即校验（AF-08）。"""
     problems: list[str] = []
-    if len(_SPECS) != 54:
-        problems.append(f"词数={len(_SPECS)}≠54")
-    segments = {"0": 6, "1": 5, "2": 8, "3": 14, "4": 21}
+    if len(_SPECS) != 57:
+        problems.append(f"词数={len(_SPECS)}≠57")
+    segments = {"0": 9, "1": 5, "2": 8, "3": 14, "4": 21}
     for head, expect in segments.items():
         got = sum(1 for s in _SPECS if s.code_str.startswith(head))
         if got != expect:

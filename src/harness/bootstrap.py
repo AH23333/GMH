@@ -19,7 +19,7 @@
 import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -530,10 +530,10 @@ def config_set(app: App, session: SessionContext, key: str, value: str) -> str:
     return receipt.affected_event_ids[0]
 
 
-# --- 定时任务计划（批次 G-G2）---
+# --- 定时任务计划（批次 G-G2；批次 G-G3 升号 R-7/D32：0998 收录 → 0006/0007/0008 三词位）---
 
-#: 计划键前缀（0998 config 流上）：schedule/<name>
-SCHEDULE_KEY_PREFIX = "schedule/"
+#: 计划数上限（治理面：AI 可自主创建，防无限膨胀——D32 实施注记）
+MAX_SCHEDULE_PLANS = 100
 
 #: 逐分钟找 cron 匹配的上限（防"2 月 30 日"类永不匹配表达式死循环；一年余量）
 _CRON_SCAN_LIMIT_MINUTES = 366 * 24 * 60
@@ -541,7 +541,7 @@ _CRON_SCAN_LIMIT_MINUTES = 366 * 24 * 60
 
 @dataclass(frozen=True)
 class SchedulePlan:
-    """定时任务计划（0998 流上每计划最新态的解析形）。"""
+    """定时任务计划（三词位流上每计划最新态的解析形）。"""
 
     name: str
     writer_id: str
@@ -649,36 +649,57 @@ def _validate_schedule_trigger(trigger: dict[str, JSONValue]) -> None:
 
 
 def scan_schedule_plans(app: App) -> dict[str, SchedulePlan]:
-    """扫 0998 流取每计划最新态（append-only：后写覆盖先写；坏记录跳过）。"""
+    """扫三词位流（0006 收录/0007 取消/0008 触发游标）归并取每计划最新态。
+
+    三流按事件全序（hlc）归并：0006 建基态、0008 更 last_run_ms、0007 标取消；
+    append-only 后写覆盖先写；坏记录（name 非法/前序缺失）跳过。
+    历史 0998 `schedule/` 键位收录不再读取（升号 R-7：历史账按 3999 留痕无损
+    解读；生产零数据无需迁移）。
+    """
+    entries: list[tuple[str, str, dict[str, JSONValue]]] = []
+    for code in ("0006", "0007", "0008"):
+        for event in app.query.events_of_type(code):
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            entries.append((event.hlc, code, payload))
+    entries.sort(key=lambda item: item[0])
     plans: dict[str, SchedulePlan] = {}
-    for event in app.query.events_of_type("0998"):
-        payload = event.payload if isinstance(event.payload, dict) else {}
-        key = payload.get("key")
-        value = payload.get("value")
-        if not isinstance(key, str) or not key.startswith(SCHEDULE_KEY_PREFIX):
+    for _, code, payload in entries:
+        name = payload.get("name")
+        if not isinstance(name, str) or not name or "/" in name:
             continue
-        name = key[len(SCHEDULE_KEY_PREFIX) :]
-        if not name or not isinstance(value, str):
-            continue
-        try:
-            obj = json.loads(value)
-        except ValueError:
-            continue
-        if not isinstance(obj, dict):
-            continue
-        trigger = obj.get("trigger")
-        budget = obj.get("budget")
-        last_run = obj.get("last_run_ms")
-        plans[name] = SchedulePlan(
-            name=name,
-            writer_id=str(obj.get("writer_id") or DEFAULT_WRITER),
-            trigger=trigger if isinstance(trigger, dict) else {},
-            budget=budget if isinstance(budget, int) else None,
-            model=obj.get("model") if isinstance(obj.get("model"), str) else None,
-            cancelled=bool(obj.get("cancelled", False)),
-            last_run_ms=last_run if isinstance(last_run, int) else None,
-            note=obj.get("note") if isinstance(obj.get("note"), str) else None,
-        )
+        if code == "0006":
+            trigger = payload.get("trigger")
+            budget = payload.get("budget")
+            writer_id = payload.get("writer_id")
+            plans[name] = SchedulePlan(
+                name=name,
+                writer_id=writer_id if isinstance(writer_id, str) else DEFAULT_WRITER,
+                trigger=trigger if isinstance(trigger, dict) else {},
+                budget=budget if isinstance(budget, int) else None,
+                model=payload.get("model") if isinstance(payload.get("model"), str) else None,
+                cancelled=False,
+                last_run_ms=None,
+                note=payload.get("note") if isinstance(payload.get("note"), str) else None,
+            )
+        elif code == "0007":
+            plan = plans.get(name)
+            if plan is None:
+                continue
+            note = payload.get("note")
+            plans[name] = replace(
+                plan,
+                cancelled=True,
+                note=note if isinstance(note, str) else plan.note,
+            )
+        else:  # "0008"
+            plan = plans.get(name)
+            if plan is None:
+                continue
+            last_run = payload.get("last_run_ms")
+            plans[name] = replace(
+                plan,
+                last_run_ms=last_run if isinstance(last_run, int) else plan.last_run_ms,
+            )
     return plans
 
 
@@ -704,10 +725,15 @@ def plan_due(plan: SchedulePlan, now_ms: int) -> bool:
 
 
 def schedule_create(app: App, session: SessionContext, args: dict[str, JSONValue]) -> str:
-    """工具语义：创建/更新定时任务计划（0998 收录；计划 writer 默认创建者自身）。"""
+    """工具语义：创建/更新定时任务计划（0006 收录；计划 writer 默认创建者自身）。"""
     name = args.get("name")
     if not isinstance(name, str) or not name or "/" in name:
         msg = "schedule_create 须带非空 name（不含 /）"
+        raise ValueError(msg)
+    existing = scan_schedule_plans(app)
+    active = sum(1 for plan in existing.values() if not plan.cancelled)
+    if name not in existing and active >= MAX_SCHEDULE_PLANS:
+        msg = f"计划数已达上限 {MAX_SCHEDULE_PLANS}（治理面：先取消再创建）"
         raise ValueError(msg)
     writer_id = args.get("writer_id")
     if not isinstance(writer_id, str) or not writer_id:
@@ -721,23 +747,25 @@ def schedule_create(app: App, session: SessionContext, args: dict[str, JSONValue
     budget = args.get("budget")
     model = args.get("model")
     note = args.get("note")
-    obj: dict[str, JSONValue] = {
-        "name": name,
-        "writer_id": writer_id,
-        "trigger": trigger,
-        "budget": budget if isinstance(budget, int) else None,
-        "model": model if isinstance(model, str) else None,
-        "cancelled": False,
-        "last_run_ms": None,
-        "note": note if isinstance(note, str) else None,
-    }
-    config_set(app, session, SCHEDULE_KEY_PREFIX + name, json.dumps(obj, ensure_ascii=False))
+    app.ews.append_event_audit(
+        "0006",
+        {
+            "name": name,
+            "trigger": trigger,
+            "writer_id": writer_id,
+            "budget": budget if isinstance(budget, int) else None,
+            "model": model if isinstance(model, str) else None,
+            "note": note if isinstance(note, str) else None,
+            "first_writer": session.writer_id,
+        },
+        session,
+    )
     trigger_text = json.dumps(trigger, ensure_ascii=False)
     return f"created schedule/{name}（writer={writer_id}，trigger={trigger_text}）"
 
 
 def schedule_cancel(app: App, session: SessionContext, args: dict[str, JSONValue]) -> str:
-    """工具语义：取消计划（最新态重写 cancelled=true；账上历史保留）。"""
+    """工具语义：取消计划（0007 落账；已是取消态幂等不落）。"""
     name = args.get("name")
     if not isinstance(name, str) or not name:
         msg = "schedule_cancel 须带 name"
@@ -748,17 +776,16 @@ def schedule_cancel(app: App, session: SessionContext, args: dict[str, JSONValue
         raise ValueError(msg)
     if plan.cancelled:
         return f"schedule/{name} 已是取消态（幂等）"
-    obj: dict[str, JSONValue] = {
-        "name": plan.name,
-        "writer_id": plan.writer_id,
-        "trigger": plan.trigger,
-        "budget": plan.budget,
-        "model": plan.model,
-        "cancelled": True,
-        "last_run_ms": plan.last_run_ms,
-        "note": plan.note,
-    }
-    config_set(app, session, SCHEDULE_KEY_PREFIX + name, json.dumps(obj, ensure_ascii=False))
+    note = args.get("note")
+    app.ews.append_event_audit(
+        "0007",
+        {
+            "name": name,
+            "note": note if isinstance(note, str) else None,
+            "first_writer": session.writer_id,
+        },
+        session,
+    )
     return f"cancelled schedule/{plan.name}"
 
 
@@ -783,20 +810,18 @@ def schedule_list(
 def mark_schedule_run(
     app: App, session: SessionContext, plan: SchedulePlan, now_ms: int
 ) -> str:
-    """tick 侧记录触发（最新态重写 last_run_ms；下次到期判定依据）。"""
-    obj: dict[str, JSONValue] = {
-        "name": plan.name,
-        "writer_id": plan.writer_id,
-        "trigger": plan.trigger,
-        "budget": plan.budget,
-        "model": plan.model,
-        "cancelled": plan.cancelled,
-        "last_run_ms": now_ms,
-        "note": plan.note,
-    }
-    return config_set(
-        app, session, SCHEDULE_KEY_PREFIX + plan.name, json.dumps(obj, ensure_ascii=False)
+    """tick 侧记录触发（0008 游标；先拉起后记——重复优于丢失）。"""
+    receipt = app.ews.append_event_audit(
+        "0008",
+        {
+            "name": plan.name,
+            "writer_id": plan.writer_id,
+            "last_run_ms": now_ms,
+            "first_writer": session.writer_id,
+        },
+        session,
     )
+    return receipt.affected_event_ids[0]
 
 
 def unfreeze_writer(

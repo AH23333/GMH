@@ -2,11 +2,11 @@ r"""check_diagram_matrix_parity.py — 评审文一致性对账尺（A4 适配�
 
 七项实测 + 三静态 + N4：
 ① 四角色模板图图面零事件码（§4.1-4.4 各 mermaid 块逐个提码）——保留直读
-②③④ 合并表对账：评审 §3.1 直读 54 词（表序=权威序，兜底词在表尾）↔ 侧车逐词
-   一致 ↔ 号段计数 6+5+8+14+21（§3 号段流水线图"N 词"标签核对，排除"词条"）
+②③④ 合并表对账：评审 §3.1 直读 57 词（表序=权威序，0998 收录词在表尾）↔ 侧车逐词
+    一致 ↔ 号段计数 9+5+8+14+21（§3 号段流水线图"N 词"标签核对，排除"词条"）
 ⑤ 权限模型封闭集（六角色行：字母⊆字母表、域名⊆域名封闭集）——保留直读
 ⑥ 列计数对账：评审 §3.1 直读逐列 ●/○/— 计数 ↔ 侧车 attribution 逐列一致
-   （侧车导出正确性对账；自洽：●+○+—+空=54）
+   （侧车导出正确性对账；自洽：●+○+—+空=57）
 ⑦ 兜底静态：0998=misc_captured+原述类型名、3999=section_adjusted+升号留痕
 S1 字母封闭：§2 全部行中"整格反引号"的 域:字母 组封闭（散文反引号不扫）
 S2 单写者——已撤销（偏移台账-06 用户裁定：非设计规则；归属矩阵 ● 多重合法=各落各账）
@@ -37,7 +37,7 @@ ALPHABET = set("rwmxdscgaoG") | {"y"}  # y=回填（12 字母）
 DOMAINS = {"self", "file", "tools", "skill", "view", "delegate", "task", "unit",
            "batch", "git", "runtime", "audit", "all"}
 ROLE_KEYS = ("common", "intermediary", "sub", "investigator", "orchestrator")
-SEGMENTS = {"0": 6, "1": 5, "2": 8, "3": 14, "4": 21}
+SEGMENTS = {"0": 9, "1": 5, "2": 8, "3": 14, "4": 21}
 KINDS = {"生成型": "generated", "确定型": "deterministic"}
 
 fail: list[str] = []
@@ -116,7 +116,7 @@ for sec in ("### 4.1 普通AI", "### 4.2 中介AI", "### 4.3 子AI", "### 4.4 �
 doc_codes = [w["code"] for w in doc_words]
 side_codes = [w["code"] for w in side]
 ok234 = (
-    len(doc_words) == 54 and len(side) == 54
+    len(doc_words) == 57 and len(side) == 57
     and doc_codes == side_codes and doc_words == side
 )
 if not ok234:
@@ -134,7 +134,7 @@ labels = sorted({int(m) for m in re.findall(r"(\d+)\s*词(?!条)", pipe)})
 ok4 = seg_counts == SEGMENTS and labels == sorted(SEGMENTS.values())
 if not ok4:
     fail.append(f"④ 号段计数 车={seg_counts} 图标签={labels} 期望={SEGMENTS}")
-print(f'{"PASS" if ok4 else "FAIL"} ④ 号段计数 6+5+8+14+21={seg_counts} 图标签={labels}')
+print(f'{"PASS" if ok4 else "FAIL"} ④ 号段计数 9+5+8+14+21={seg_counts} 图标签={labels}')
 
 # ---- ⑤ 权限模型（六角色行封闭集；保留直读）----
 sec2 = s.split("## 2. 权限码")[1].split("### 2.1")[0]
@@ -157,7 +157,7 @@ doc_counts = {k: {m: sum(1 for w in doc_words if w["attribution"][k] == m)
 side_counts = {k: {m: sum(1 for w in side if w["attribution"][k] == m)
                    for m in ("●", "○", "—", "")} for k in ROLE_KEYS}
 ok6 = doc_counts == side_counts and all(
-    sum(doc_counts[k][m] for m in ("●", "○", "—", "")) == 54 for k in ROLE_KEYS
+    sum(doc_counts[k][m] for m in ("●", "○", "—", "")) == 57 for k in ROLE_KEYS
 )
 if not ok6:
     fail.append(f"⑥ 列计数 文<->车不一致 {doc_counts}≠{side_counts}")

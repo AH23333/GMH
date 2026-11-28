@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MD = ROOT / "docs" / "整理" / "个人梳理" / "梳理评审与细化-2026-11-26.md"
 OUT = ROOT / "docs" / "整理" / "个人梳理" / "评审事件表.sidecar.json"
 
-EXPECTED_TOTAL = 54
+EXPECTED_TOTAL = 57
 EXPECTED_GENERATED = 5
 KINDS = {"生成型": "generated", "确定型": "deterministic"}
 ROLE_KEYS = ("common", "intermediary", "sub", "investigator", "orchestrator")

@@ -18,13 +18,13 @@ from types import SimpleNamespace
 import pytest
 
 from harness.bootstrap import (
-    SCHEDULE_KEY_PREFIX,
+    MAX_SCHEDULE_PLANS,
     _parse_cron_field,
     bootstrap,
-    config_set,
     cron_matches,
     cron_next_match_ms,
     init_repo,
+    mark_schedule_run,
     new_session,
     plan_due,
     scan_schedule_plans,
@@ -164,9 +164,78 @@ class TestScheduleTools:
         assert "生效中" in listing
 
     def test_scan_skips_corrupt_records(self, app, session) -> None:
-        config_set(app, session, SCHEDULE_KEY_PREFIX + "broken", "{bad json")
-        config_set(app, session, "unrelated", "x")
-        assert scan_schedule_plans(app) == {}
+        # 坏 0006（name 非字符串）跳过；好 0006 保留
+        app.ews.append_event_audit("0006", {"name": 123, "trigger": _INTERVAL}, session)
+        schedule_create(app, session, {"name": "good", "trigger": _INTERVAL})
+        # 前序缺失的 0007/0008（无对应 0006）跳过
+        app.ews.append_event_audit("0007", {"name": "ghost"}, session)
+        app.ews.append_event_audit("0008", {"name": "ghost", "last_run_ms": 1}, session)
+        plans = scan_schedule_plans(app)
+        assert set(plans) == {"good"}
+
+
+class TestScheduleLedger:
+    """升号 R-7 后的三词位落账断言（0006/0007/0008；0998 信号面回净）。"""
+
+    def _events(self, app, code: str) -> list[dict]:
+        return [
+            event.payload if isinstance(event.payload, dict) else {}
+            for event in app.query.events_of_type(code)
+        ]
+
+    def test_create_writes_0006(self, app, session) -> None:
+        schedule_create(app, session, {"name": "p", "trigger": _INTERVAL, "note": "n"})
+        events = self._events(app, "0006")
+        assert len(events) == 1
+        assert events[0]["name"] == "p"
+        assert events[0]["trigger"] == _INTERVAL
+        assert events[0]["writer_id"] == session.writer_id
+        assert events[0]["note"] == "n"
+
+    def test_cancel_writes_0007_idempotent_no_reappend(self, app, session) -> None:
+        schedule_create(app, session, {"name": "p", "trigger": _INTERVAL})
+        schedule_cancel(app, session, {"name": "p"})
+        assert len(self._events(app, "0007")) == 1
+        schedule_cancel(app, session, {"name": "p"})  # 幂等不重复落
+        assert len(self._events(app, "0007")) == 1
+
+    def test_mark_run_writes_0008(self, app, session) -> None:
+        schedule_create(app, session, {"name": "p", "trigger": _INTERVAL})
+        plan = scan_schedule_plans(app)["p"]
+        mark_schedule_run(app, session, plan, 1_234)
+        events = self._events(app, "0008")
+        assert len(events) == 1
+        assert events[0]["last_run_ms"] == 1_234
+        assert scan_schedule_plans(app)["p"].last_run_ms == 1_234
+
+    def test_ledger_off_0998(self, app, session) -> None:
+        """计划生命周期全走三词位，0998 流零 schedule 记录（升号告警信号面回净）。"""
+        schedule_create(app, session, {"name": "p", "trigger": _INTERVAL})
+        plan = scan_schedule_plans(app)["p"]
+        mark_schedule_run(app, session, plan, 1)
+        schedule_cancel(app, session, {"name": "p"})
+        for event in app.query.events_of_type("0998"):
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            assert "schedule" not in str(payload.get("key", ""))
+
+    def test_merge_order_cancel_keeps_last_run(self, app, session) -> None:
+        """归并序：0006→0008→0007 之后态=已取消且 last_run 保留。"""
+        schedule_create(app, session, {"name": "p", "trigger": _INTERVAL})
+        plan = scan_schedule_plans(app)["p"]
+        mark_schedule_run(app, session, plan, 7_777)
+        schedule_cancel(app, session, {"name": "p"})
+        merged = scan_schedule_plans(app)["p"]
+        assert merged.cancelled is True
+        assert merged.last_run_ms == 7_777
+
+    def test_plan_count_cap(self, app, session) -> None:
+        for i in range(MAX_SCHEDULE_PLANS):
+            schedule_create(app, session, {"name": f"p{i}", "trigger": _INTERVAL})
+        with pytest.raises(ValueError, match="上限"):
+            schedule_create(app, session, {"name": "over", "trigger": _INTERVAL})
+        # 取消一个即可再创建（活跃数回退）
+        schedule_cancel(app, session, {"name": "p0"})
+        schedule_create(app, session, {"name": "over", "trigger": _INTERVAL})
 
 
 class TestPlanDue:
