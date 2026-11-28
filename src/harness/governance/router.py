@@ -13,9 +13,10 @@
 
 from __future__ import annotations
 
-import uuid_utils
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+
+import uuid_utils
 
 from harness.protocol.event import EventDraft
 from harness.session import SessionContext

@@ -24,9 +24,9 @@ from harness.context.token_estimator import TokenEstimator
 from harness.context.view_builder import ViewBuilder
 from harness.protocol.canonical import sha256_hex
 from harness.protocol.decision import AUDIT_EVENT_TYPES
-from harness.protocol.registry import resolve_event_type
 from harness.protocol.event import Event, EventDraft
 from harness.protocol.refs import ContentRef
+from harness.protocol.registry import resolve_event_type
 from harness.protocol.view import ViewObject
 from harness.session import SessionContext
 from harness.substrate.content_store import ContentStore

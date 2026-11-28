@@ -11,8 +11,8 @@ import pytest
 from harness.governance.detector_registry import (
     DelegationSnapshot,
     DetectorRegistry,
-    LoopDetector,
     LivenessTracker,
+    LoopDetector,
     OrphanDetector,
     text_signature,
     tool_signature,

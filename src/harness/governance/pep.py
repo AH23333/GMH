@@ -26,8 +26,8 @@ from typing import Protocol
 from harness.governance.pdp import PDP
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
-from harness.protocol.registry import resolve_event_type
 from harness.protocol.event import EventDraft
+from harness.protocol.registry import resolve_event_type
 from harness.session import SessionContext
 from harness.substrate.writer_registry import WriterRegistry
 

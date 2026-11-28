@@ -10,6 +10,8 @@
 
 from typing import Protocol
 
+from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -55,11 +57,6 @@ class NullApprovalStore:
 
 
 # ---------- B3 真实现（R-2 升必须；二次 §5.2/§3.3 迁移注）----------
-
-from enum import StrEnum
-
-from harness.protocol.event import Event
-from harness.protocol.refs import ApprovalRef
 
 
 class ApprovalState(StrEnum):

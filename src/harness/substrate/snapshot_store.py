@@ -14,14 +14,13 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from harness.protocol.canonical import jcs_sha256_hex, loads_strict
 from harness.substrate.event_store import EventStore
-
-import json
 
 
 @dataclass(frozen=True)

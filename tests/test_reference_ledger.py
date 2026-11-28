@@ -7,9 +7,8 @@
 import json
 from pathlib import Path
 
-import uuid_utils
-
 import pytest
+import uuid_utils
 
 from harness.context.compactor import Compactor
 from harness.context.reference_ledger import (
@@ -104,7 +103,7 @@ class TestRollbackChain:
 
     def test_second_round_compresses_previous_summary(self, tmp_path: Path) -> None:
         """二次压缩：被压缩段=先前摘要（scope_ref 指向 1002 视图）。"""
-        h, c, view1, view1_input, u1002_1 = self._stack(tmp_path)
+        h, c, _view1, _view1_input, u1002_1 = self._stack(tmp_path)
         _, baseline2 = c.probe_questions(
             u1002_1, h.items(), h.mediator(),
             input_hash="2" * 64, model="m", prompt_version="pv",
@@ -125,7 +124,7 @@ class TestRollbackChain:
 
     def test_rollback_restores_previous_view(self, tmp_path: Path) -> None:
         """1005 回滚：二次压缩回滚目标=上一版视图（逐级回退链）。"""
-        h, c, view1, view1_input, u1002_1 = self._stack(tmp_path)
+        h, c, _view1, view1_input, u1002_1 = self._stack(tmp_path)
         _, baseline2 = c.probe_questions(
             u1002_1, h.items(), h.mediator(),
             input_hash="2" * 64, model="m", prompt_version="pv",
@@ -148,7 +147,7 @@ class TestRollbackChain:
         assert events[0].payload["target_view_input_hash"] == view1_input
 
     def test_rollback_requires_approval(self, tmp_path: Path) -> None:
-        h, c, view1, view1_input, u1002_1 = self._stack(tmp_path)
+        h, c, _view1, view1_input, u1002_1 = self._stack(tmp_path)
         with pytest.raises(ValueError, match="批准链"):
             c.rollback(u1002_1, view1_input, approval_ref="",
                        session=h.orchestrator_session())

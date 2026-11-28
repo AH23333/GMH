@@ -4,7 +4,6 @@
 不触网断言——守卫在 spawn 前，本证人不做真网络操作）。
 """
 
-import json
 from pathlib import Path
 
 import pytest

@@ -26,14 +26,15 @@ from harness.bootstrap import (
 )
 from harness.governance.pep import PEP
 from harness.main import main
-from harness.protocol.decision import AUDIT_WRITER_ID, SYSTEM_WRITER_ID
+from harness.protocol.decision import AUDIT_WRITER_ID
 from harness.protocol.refs import ApprovalRef
 from harness.versioning.event_write_service import PolicyRejected
 
 
 def audit_events(app) -> list:
     """A7：3001-3003 actor 自落（会话 writer 分片）——本文件断言的审批弧事件
-    （pep_denied/approval_required/approval_granted）全在此；治理/审计词（3004-3013）仍落 _audit。"""
+    （pep_denied/approval_required/approval_granted）全在此；
+    治理/审计词（3004-3013）仍落 _audit。"""
     return list(app.event_store.read_shard(app.writer_id))
 
 

@@ -20,7 +20,7 @@ scope_validator（3011 路径合法）——阶段 0 最小形态，投影接入
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from harness.governance.approval_store import ApprovalState, ReplayApprovalStore
 from harness.session import SessionContext

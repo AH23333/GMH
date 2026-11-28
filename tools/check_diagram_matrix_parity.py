@@ -67,7 +67,7 @@ def parse_doc_table(s: str) -> list[dict]:
         words.append({
             "code": cells[0], "zh": cells[1].replace("**", ""), "en": cells[2].replace("`", ""),
             "kind": kind,
-            "attribution": {k: norm_mark(v) for k, v in zip(ROLE_KEYS, cells[3:8])},
+            "attribution": {k: norm_mark(v) for k, v in zip(ROLE_KEYS, cells[3:8], strict=False)},
         })
     return words
 
@@ -120,11 +120,13 @@ ok234 = (
     and doc_codes == side_codes and doc_words == side
 )
 if not ok234:
-    order_diff = [(a, b) for a, b in zip(doc_codes, side_codes) if a != b]
+    order_diff = [(a, b) for a, b in zip(doc_codes, side_codes, strict=False) if a != b]
     content_diff = [w["code"] for w in doc_words if side_by_code.get(w["code"]) != w]
     fail.append(f"②③④ 文<->车不一致 文={len(doc_words)} 车={len(side)} "
                 f"序差={order_diff[:6]} 内容差={content_diff[:6]}")
-print(f'{"PASS" if ok234 else "FAIL"} ②③④ 文<->车逐词一致（含表序） 文={len(doc_words)} 车={len(side)}')
+tag234 = "PASS" if ok234 else "FAIL"
+print(f'{tag234} ②③④ 文<->车逐词一致（含表序） '
+      f'文={len(doc_words)} 车={len(side)}')
 
 seg_counts = {h: sum(1 for c in side_codes if c.startswith(h)) for h in SEGMENTS}
 pipe = s.split("## 3. 事件提交")[1].split("### 3.1")[0]
@@ -136,8 +138,8 @@ print(f'{"PASS" if ok4 else "FAIL"} ④ 号段计数 6+5+8+14+21={seg_counts} �
 
 # ---- ⑤ 权限模型（六角色行封闭集；保留直读）----
 sec2 = s.split("## 2. 权限码")[1].split("### 2.1")[0]
-role_rows = [l for l in sec2.splitlines()
-             if re.match(r"\| \*\*(普通AI|中介AI|子AI|调查子AI|用户|编排)", l)]
+role_rows = [line for line in sec2.splitlines()
+             if re.match(r"\| \*\*(普通AI|中介AI|子AI|调查子AI|用户|编排)", line)]
 assert len(role_rows) == 6, f"角色行数={len(role_rows)}"
 extra_chars, bad_doms = set(), set()
 for row in role_rows:
@@ -166,8 +168,8 @@ print(f'{"PASS" if ok6 else "FAIL"} ⑥ 列计数 '
 
 # ---- ⑦ 兜底静态 ----
 sec31 = s.split("### 3.1 统一事件表")[1].split("### 3.1.1")[0]
-row998 = [l for l in sec31.splitlines() if l.startswith("| 0998 |")]
-row3999 = [l for l in sec31.splitlines() if l.startswith("| 3999 |")]
+row998 = [line for line in sec31.splitlines() if line.startswith("| 0998 |")]
+row3999 = [line for line in sec31.splitlines() if line.startswith("| 3999 |")]
 ok998 = len(row998) == 1 and "misc_captured" in row998[0] and "原述类型名" in row998[0]
 ok3999 = len(row3999) == 1 and "section_adjusted" in row3999[0] and "升号留痕" in row3999[0]
 if not (ok998 and ok3999):

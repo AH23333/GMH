@@ -68,7 +68,10 @@ def parse_section(text: str) -> list[dict]:
             "zh": cells[1].replace("**", ""),
             "en": cells[2].replace("`", ""),
             "kind": kind,
-            "attribution": {k: normalize_mark(v) for k, v in zip(ROLE_KEYS, cells[3:8])},
+            "attribution": {
+                k: normalize_mark(v)
+                for k, v in zip(ROLE_KEYS, cells[3:8], strict=False)
+            },
         })
     return words
 

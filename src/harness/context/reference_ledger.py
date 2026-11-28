@@ -10,6 +10,8 @@
 
 from typing import Protocol
 
+from harness.substrate.view_store import ViewStore
+
 
 class ReferenceLedger(Protocol):
     """引用计数账本协议（Compactor 切片接线时实例化）。"""
@@ -34,8 +36,6 @@ class NullLedger:
 
 
 # ---------- D② 真实现：ViewReferenceLedger（压缩切片接线）----------
-
-from harness.substrate.view_store import ViewStore
 
 
 class ViewReferenceLedger:

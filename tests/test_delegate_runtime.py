@@ -11,7 +11,6 @@ import uuid_utils
 
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
-from harness.protocol.refs import ApprovalRef
 from harness.runtime.delegate_runtime import DelegateRuntime, DelegationState
 from harness.session import SessionContext
 from harness.substrate.clock import LocalHlc

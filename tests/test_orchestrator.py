@@ -257,7 +257,7 @@ def test_record_loop_annotation_then_fuse_freezes(tmp_path: Path) -> None:
     assert finding.count == 3
     with pytest.raises(ValueError, match="置空快照"):
         orch.record_loop("worker-a", finding.signature, finding.count)  # 达阈值未带快照
-    uuid = orch.record_loop(
+    orch.record_loop(
         "worker-a", finding.signature, finding.count,
         fuse_snapshot={"self": "rw", "task": ""},
     )

@@ -22,8 +22,9 @@
 
 from __future__ import annotations
 
-import uuid_utils
 from enum import StrEnum
+
+import uuid_utils
 
 from harness.protocol.event import EventDraft
 from harness.session import SessionContext

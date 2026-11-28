@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from harness.protocol.decision import SYSTEM_WRITER_ID
 from harness.bootstrap import bootstrap, init_repo, new_session
 from harness.integration.cli import main
+from harness.protocol.decision import SYSTEM_WRITER_ID
 
 
 def _init(tmp_path: Path) -> Path:
@@ -68,7 +68,7 @@ class TestAppend:
         repo = _init(tmp_path)
         assert main(["append", "2005", str(repo)]) == 0
         app = bootstrap(repo)
-        session = new_session(app)
+        new_session(app)
         events = list(app.event_store.read_shard(SYSTEM_WRITER_ID))
         assert [e.event_type for e in events] == ["2005"]  # A7：2005=编排●→orchestrator
 

@@ -6,9 +6,8 @@
 import json
 from pathlib import Path
 
-import uuid_utils
-
 import pytest
+import uuid_utils
 
 from harness.context.compactor import Compactor, should_compress
 from harness.governance.approval_store import ReplayApprovalStore
@@ -229,13 +228,13 @@ def test_score_threshold_margin(tmp_path: Path) -> None:
         "scope-1", items, h.session(),
         input_hash="2" * 64, model="m", prompt_version="pv",
     )
-    uuid, passed = c.score("scope-1", baseline_ref.hash, score=0.95,
+    _uuid, passed = c.score("scope-1", baseline_ref.hash, score=0.95,
                            baseline_score=1.0, per_item=[], session=h.session())
     assert passed is True
-    uuid2, passed2 = c.score("scope-1", baseline_ref.hash, score=0.90,
+    _uuid2, passed2 = c.score("scope-1", baseline_ref.hash, score=0.90,
                              baseline_score=1.0, per_item=[], session=h.session())
     assert passed2 is True  # 恰在 −10pp 边界（0.90 ≥ 0.90）
-    uuid3, passed3 = c.score("scope-1", baseline_ref.hash, score=0.89,
+    _uuid3, passed3 = c.score("scope-1", baseline_ref.hash, score=0.89,
                              baseline_score=1.0, per_item=[], session=h.session())
     assert passed3 is False  # 越界 −11pp
     events = [e for e in h.ews._event_store.read_shard(WRITER)
