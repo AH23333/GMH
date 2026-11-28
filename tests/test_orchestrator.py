@@ -239,3 +239,39 @@ def test_batch_sweep_emits_3012_for_expired_grants(tmp_path: Path) -> None:
     audit = h.audit_shard()
     assert [e.event_type for e in audit] == ["3012", "3012"]
     assert {e.payload["target"] for e in audit} == {"worker-a", "worker-b"}
+
+
+# ---------- C3：2008 循环观测与熔断分支（组合 B2 LoopDetector）----------
+
+
+def test_record_loop_annotation_then_fuse_freezes(tmp_path: Path) -> None:
+    """边16/17：2008 注记级代落；达熔断阈值 → 关联 3009 冻结（处置链）。"""
+    from harness.governance.detector_registry import LoopDetector
+
+    h = Harness(tmp_path)
+    detector = LoopDetector(window=8, threshold=3)
+    orch = h.orchestrator()
+    finding = None
+    for _ in range(3):
+        finding = detector.feed("sig-loop")
+    assert finding.count == 3
+    with pytest.raises(ValueError, match="置空快照"):
+        orch.record_loop("worker-a", finding.signature, finding.count)  # 达阈值未带快照
+    uuid = orch.record_loop(
+        "worker-a", finding.signature, finding.count,
+        fuse_snapshot={"self": "rw", "task": ""},
+    )
+    loop_events = [e for e in h.event_store.read_shard(ORCHESTRATOR)
+                   if e.event_type == "2008"]  # 2008=编排●→orchestrator 分片（A7）
+    audit = h.audit_shard()
+    assert [e.event_type for e in audit] == ["3009"]  # 处置链：关联冻结落 _audit
+    assert loop_events[0].payload["count"] == 3
+    assert audit[0].payload["target"] == "worker-a"
+
+
+def test_record_loop_below_threshold_annotates_only(tmp_path: Path) -> None:
+    h = Harness(tmp_path)
+    h.orchestrator().record_loop("worker-a", "sig-x", 1)
+    events = [e for e in h.event_store.read_shard(ORCHESTRATOR)
+              if e.event_type == "2008"]
+    assert len(events) == 1  # 注记级：不冻结（orchestrator 分片）

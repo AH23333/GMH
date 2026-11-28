@@ -134,6 +134,20 @@ class DelegateRuntime:
         msg = f"未知委派 {delegation_id!r}"
         raise ValueError(msg)
 
+    def line_of(self, delegation_id: str) -> str:
+        """委派线别（delegate|investigate）——4010 payload 读数。"""
+        for ev in self._query.ordered_events():
+            if ev.event_type == C_HANDOFF and ev.uuid_v7 == delegation_id:
+                return str((ev.payload or {}).get("line") or "delegate")
+        msg = f"未知委派 {delegation_id!r}"
+        raise ValueError(msg)
+
+    def _guard_mutable_line(self, delegation_id: str, word: str) -> None:
+        """调查线纯只读：无修订/撤回/请求输入通道（缺证走 0003 结论+2001）。"""
+        if self.line_of(delegation_id) == "investigate":
+            msg = f"调查线无 {word} 通道（纯只读；缺证走 0003 结论+2001 未证实）"
+            raise ValueError(msg)
+
     def _worker(self, delegation_id: str) -> str:
         """4010 payload 记 worker writer（worker 边落账人锚点）。"""
         for ev in self._query.ordered_events():
@@ -181,9 +195,12 @@ class DelegateRuntime:
     # --- 中介边 ---
 
     def open(self, taskbook_ref: str, worker: str, call_id: str,
-             session: SessionContext) -> str:
+             session: SessionContext, *, line: str = "delegate") -> str:
         """边1：4010 发出（守卫=任务书已入对象库；call_id=配对触发 4008——
-        二次 §1.1 CALL_ID_REQUIRED）→ 起草。返回 delegation_id=4010 uuid。"""
+        二次 §1.1 CALL_ID_REQUIRED）→ 起草。返回 delegation_id=4010 uuid。
+
+        line="delegate"（委派线，默认）|"investigate"（调查线——纯只读：
+        无修订/撤回/请求输入通道，缺证走 0003 结论+2001 未证实，评审 4021 行）。"""
         if not self._taskbook_exists(taskbook_ref):
             msg = f"任务书未入对象库：{taskbook_ref!r}（边1 守卫）"
             raise ValueError(msg)
@@ -193,6 +210,9 @@ class DelegateRuntime:
         if not call_id:
             msg = "4010 必有非空 call_id（配对触发 tool_call）"
             raise ValueError(msg)
+        if line not in ("delegate", "investigate"):
+            msg = f"line 须为 delegate|investigate，得到 {line!r}"
+            raise ValueError(msg)
         draft = EventDraft(
             event_type=C_HANDOFF,
             writer_id=session.writer_id,
@@ -200,7 +220,7 @@ class DelegateRuntime:
             intent=f"handoff -> {worker}",
             call_id=call_id,
             payload={"worker": worker, "taskbook_ref": taskbook_ref,
-                     "trigger_call_id": call_id},
+                     "trigger_call_id": call_id, "line": line},
         )
         receipt = self._ews.append_event_checked(draft, session)
         return receipt.affected_event_ids[0]
@@ -249,6 +269,7 @@ class DelegateRuntime:
 
     def retract(self, delegation_id: str, session: SessionContext) -> str:
         """边11/12/19：4014 优雅收尾（生效/等待输入→撤回；孤儿确认废弃→终态）。"""
+        self._guard_mutable_line(delegation_id, "4014")
         self._require_state(
             delegation_id,
             {DelegationState.ACTIVE, DelegationState.AWAITING_INPUT,
@@ -269,6 +290,7 @@ class DelegateRuntime:
                     session: SessionContext) -> str:
         """边9：4021 请求输入（worker 缺输入自落；不暂停监管不延期超时）→ 等待输入。"""
         self._require_state(delegation_id, {DelegationState.ACTIVE}, C_AWAIT_INPUT)
+        self._guard_mutable_line(delegation_id, "4021")
         return self._emit(C_AWAIT_INPUT, session, delegation_id,
                           {"missing": missing, "why": why})
 
@@ -276,6 +298,7 @@ class DelegateRuntime:
               session: SessionContext) -> str:
         """边7/边10：4013 修订（生效自循环）或作答（等待输入→生效）——
         输入随新任务书（修订内容经引用到达）。"""
+        self._guard_mutable_line(delegation_id, "4013")
         self._require_state(
             delegation_id,
             {DelegationState.ACTIVE, DelegationState.AWAITING_INPUT},
@@ -296,6 +319,19 @@ class DelegateRuntime:
             raise ValueError(msg)
         return self._emit("4018", session, delegation_id,
                           {"instruction": instruction})
+
+    # --- 孤儿发射（C3：边15，衔接 B2 OrphanDetector findings）---
+
+    def emit_orphan(self, delegation_id: str, session: SessionContext) -> str:
+        """边15：2007 孤儿（中介落账；守卫=生效 ∧ worker 死/挂起 ∧ 无 4011——
+        active 即无 4011[已汇报则态变 reported]）。挂起态孤儿经 resume 后死同判。"""
+        self._require_state(delegation_id, {DelegationState.ACTIVE}, C_ORPHAN)
+        worker = self._worker(delegation_id)
+        if self._worker_alive(worker):
+            msg = f"worker {worker!r} 活跃——非孤儿（B2 OrphanDetector findings 为准）"
+            raise ValueError(msg)
+        return self._emit(C_ORPHAN, session, delegation_id,
+                          {"worker": worker, "dead": True})
 
     # --- worker 边（C2 请求输入环详述）---
 

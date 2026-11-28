@@ -168,6 +168,34 @@ class GovOrchestrator:
             {"approval_required_uuid": required_id, "decision_source": "human"},
         )
 
+    # --- 循环观测与处置链衔接（C3：边16/17，组合 B2 LoopDetector）---
+
+    def record_loop(
+        self,
+        target_writer: str,
+        signature: str,
+        count: int,
+        *,
+        fuse_threshold: int = 3,
+        fuse_snapshot: dict | None = None,
+    ) -> str:
+        """边16/17：2008 循环观测代落（编排●）——注记级；count 达熔断阈值
+        → 关联 3009 冻结（处置链注记→警告→熔断→关联冻结；fuse_snapshot=
+        置空快照，达阈值未提供即抛——fail-closed）。"""
+        if count >= fuse_threshold and not fuse_snapshot:
+            msg = "2008 达熔断阈值须提供置空快照（关联 3009 冻结）——前置校验不落账"
+            raise ValueError(msg)  # fail-closed：观测与冻结同原子，半截状态不存在
+        uuid = self._emit(
+            "2008",
+            {"target": target_writer, "signature": signature, "count": count},
+        )
+        if count >= fuse_threshold:
+            self.freeze(
+                target_writer, fuse_snapshot,
+                reason=f"2008 循环签名 {signature[:12]}… 达熔断阈值 {count}",
+            )
+        return uuid
+
     # --- 批次扫描兜底（§5.3）---
 
     def batch_sweep(self, expired_grants: list[tuple[str, dict]]) -> list[str]:

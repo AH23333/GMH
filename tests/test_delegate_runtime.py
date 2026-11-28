@@ -348,3 +348,82 @@ def test_inject_rejects_mediator(tmp_path: Path) -> None:
         assert "落账人纪律" in str(err)
     else:
         raise AssertionError("inject 落账人=目标角色")
+
+
+# ---------- C3：调查线只读模板 + 孤儿发射 ----------
+
+
+def _open_investigate(h) -> str:
+    did = h.runtime().open(h.seed_taskbook(), WORKER, str(uuid_utils.uuid7()),
+                           h.mediator(), line="investigate")
+    h.runtime().accept(did, h.worker())
+    return did
+
+
+def test_investigative_line_blocks_amend(tmp_path: Path) -> None:
+    """调查线无修订通道（纯只读；缺证走 0003 结论+2001 未证实）。"""
+    h = Harness(tmp_path)
+    did = _open_investigate(h)
+    try:
+        h.runtime().amend(did, h.seed_taskbook(), h.mediator())
+    except ValueError as err:
+        assert "调查线" in str(err)
+    else:
+        raise AssertionError("调查线禁修订")
+
+
+def test_investigative_line_blocks_retract(tmp_path: Path) -> None:
+    """调查线无撤回通道。"""
+    h = Harness(tmp_path)
+    did = _open_investigate(h)
+    try:
+        h.runtime().retract(did, h.mediator())
+    except ValueError as err:
+        assert "调查线" in str(err)
+    else:
+        raise AssertionError("调查线禁撤回")
+
+
+def test_investigative_line_blocks_await_input(tmp_path: Path) -> None:
+    """调查线不设请求输入（4021 行明文：调查线不设）。"""
+    h = Harness(tmp_path)
+    did = _open_investigate(h)
+    try:
+        h.runtime().await_input(did, "x", "y", h.worker())
+    except ValueError as err:
+        assert "调查线" in str(err)
+    else:
+        raise AssertionError("调查线禁请求输入")
+
+
+def test_investigative_line_report_still_works(tmp_path: Path) -> None:
+    """调查线结论走 4011（生成型）——只读限制不挡汇报边。"""
+    h = Harness(tmp_path)
+    did = _open_investigate(h)
+    h.runtime().report(did, {"verdict": "未证实"}, session=h.worker(), **h.report_args())
+    assert h.runtime().state_of(did) == DelegationState.REPORTED
+
+
+def test_emit_orphan_lands_2007(tmp_path: Path) -> None:
+    """边15：2007 孤儿（中介落账）→ 状态孤儿；worker 死亡前置。"""
+    h = Harness(tmp_path)
+    rt = h.runtime()
+    did = rt.open(h.seed_taskbook(), WORKER, str(uuid_utils.uuid7()), h.mediator())
+    rt.accept(did, h.worker())
+    h.alive_workers.clear()  # worker 死
+    rt.emit_orphan(did, h.mediator())
+    assert rt.state_of(did) == DelegationState.ORPHAN
+    events = [e for e in h.query.ordered_events() if e.event_type == "2007"]
+    assert events[0].payload["delegation_id"] == did
+
+
+def test_emit_orphan_rejects_alive_worker(tmp_path: Path) -> None:
+    h = Harness(tmp_path)
+    did = h.runtime().open(h.seed_taskbook(), WORKER, str(uuid_utils.uuid7()), h.mediator())
+    h.runtime().accept(did, h.worker())
+    try:
+        h.runtime().emit_orphan(did, h.mediator())
+    except ValueError as err:
+        assert "非孤儿" in str(err)
+    else:
+        raise AssertionError("worker 活跃非孤儿")
