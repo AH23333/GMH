@@ -161,6 +161,14 @@ class ReplayApprovalStore:
             )
         return {"pending": len(pending), "oldest_age_ms": oldest, "min_ttl_left_ms": min_left}
 
+    def is_grant_live(self, granted_id: str) -> bool:
+        """grant_lookup 背书（PEP approval_ref 校验）：granted_id 存在且状态=granted
+        （consumed/revoked/denied 即失效——一次性消费的状态机落点）。"""
+        for row in self._rebuild().values():
+            if row["granted_id"] == granted_id:
+                return row["state"] == ApprovalState.GRANTED
+        return False
+
     def gaps(self) -> tuple[str, ...]:
         """批准后崩溃缺口（D3）：granted 且无带该 granted_id 的 approval_ref 事件。"""
         rows = self._rebuild()
