@@ -9,7 +9,7 @@ r"""check_diagram_matrix_parity.py — 评审文一致性对账尺（A4 适配�
    （侧车导出正确性对账；自洽：●+○+—+空=54）
 ⑦ 兜底静态：0998=misc_captured+原述类型名、3999=section_adjusted+升号留痕
 S1 字母封闭：§2 全部行中"整格反引号"的 域:字母 组封闭（散文反引号不扫）
-S2 单写者——解析目标待设计澄清（偏移台账-06：合并表一词多 ● 合法），暂留位
+S2 单写者——已撤销（偏移台账-06 用户裁定：非设计规则；归属矩阵 ● 多重合法=各落各账）
 S3 落账域对齐：audit_domain=task 词 × ● 角色 → §2 角色行须有 task 域写字母
 N4 生成型五词派生：四篇设计文的五词枚举 == 侧车派生集；\d{4}(/\d{4})+ 序列幽灵码扫描
 零依赖：python tools/check_diagram_matrix_parity.py；exit 0=绿 1=红。
@@ -186,9 +186,6 @@ if not ok_s1:
     fail.append(f"S1 字母封闭（§2 全行）越界 字母{s1_chars} 域{s1_doms}")
 print(f'{"PASS" if ok_s1 else "FAIL"} S1 字母封闭（§2 全行） '
       f'越界字母={s1_chars} 越界/语法问题={s1_doms}')
-
-# ---- S2 单写者（留位）----
-print("SKIP S2 单写者——解析目标待设计澄清（偏移台账-06：合并表一词多 ● 合法）")
 
 # ---- S3 落账域对齐（task 域词 × ● 角色 → 角色行须有 task 写字母）----
 role_letters: dict[str, set[str]] = {}
