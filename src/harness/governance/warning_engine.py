@@ -15,6 +15,12 @@
 from enum import StrEnum
 from typing import Final
 
+import uuid_utils
+
+from harness.protocol.event import EventDraft
+from harness.session import SessionContext
+from harness.versioning.event_write_service import EventWriteService
+
 
 class TruthTableOutcome(StrEnum):
     PASS = "pass"
@@ -69,3 +75,43 @@ def row_snapshot(
 ) -> dict[str, int | None]:
     """行快照：随结果事件 payload 落盘，一条 grep 回答"走的哪行、依据谁的判断"。"""
     return {"claims": claims, "suspect": suspect, "dispatched": dispatched, "verdict": verdict}
+
+
+def emit_truth_table_result(
+    ews: EventWriteService,
+    session: SessionContext,
+    *,
+    claims: int,
+    suspect: int,
+    dispatched: int,
+    verdict: int | None,
+    evidence_refs: tuple[str, ...] = (),
+) -> str | None:
+    """DM-06 产线接线（H-H2）：评估+落结果事件一体——2xxx 从"会查行"到"会产事件"。
+
+    - 落账人=当前会话 writer（2001/2002/2004 归属 ●×4=各角色自落，A7 路由）；
+    - PASS/PENDING 不落结果事件（模块头约定），返回 None；
+    - payload 契约（二次 §3.4）：truth_table_row={kind, count, evidence_refs[]}
+      +行快照四值——一条 grep 回答"走的哪行、依据谁的判断"；
+    - 消费面=中介判断流（run 链路扩展，后续批次接线）。
+    """
+    outcome = evaluate_truth_table(claims, suspect, dispatched, verdict)
+    event_type = result_event_type(outcome)
+    if event_type is None:
+        return None
+    draft = EventDraft(
+        event_type=event_type,
+        writer_id=session.writer_id,
+        uuid_v7=str(uuid_utils.uuid7()),
+        intent=f"truth-table {outcome.value}",
+        payload={
+            "truth_table_row": {
+                "kind": outcome.value,
+                "count": 1,
+                "evidence_refs": list(evidence_refs),
+                **row_snapshot(claims, suspect, dispatched, verdict),
+            }
+        },
+    )
+    receipt = ews.append_event_checked(draft, session)
+    return receipt.affected_event_ids[0]

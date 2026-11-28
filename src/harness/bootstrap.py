@@ -32,6 +32,7 @@ from harness.governance.approval_store import ReplayApprovalStore
 from harness.governance.orchestrator import GovOrchestrator
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
+from harness.governance.router import Router
 from harness.product.signal_projector import SignalProjector
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
@@ -119,6 +120,7 @@ class App:
     view_builder: ViewBuilder
     assemble: AssembleService
     delegate: DelegateRuntime
+    router: Router
     writer_id: str
 
 
@@ -210,6 +212,11 @@ def bootstrap(
         worker_alive=session_runtime.is_alive,
         delegator_check=lambda _writer: True,  # 阶段 0 挂位：4010 发起权由 PEP 承接（域表接入后）
     )
+    router = Router(
+        rules=(),
+        default=writer_id,  # DM-07 阶段 0：无规则=default 自路由（规则 DSL 随输入面批次）
+        ews=ews,
+    )
     return App(
         root=root,
         clock=clock,
@@ -231,6 +238,7 @@ def bootstrap(
         view_builder=view_builder,
         assemble=assemble_service,
         delegate=delegate,
+        router=router,
         writer_id=writer_id,
     )
 
