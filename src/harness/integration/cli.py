@@ -1,15 +1,18 @@
-"""L6 接入层 CLI（蓝图 §3 integration/cli.py；v0.12 迁移点承接，v0.18 切片 A）。
+"""L6 接入层 CLI（蓝图 §3 integration/cli.py；v0.12 迁移点承接，v0.18 切片 A，F4=D5 命令面）。
 
-子命令：init / append / replay / assemble / commit（后续切片）/ approve / status /
-worker-request（后续切片）。
+D5 命令面（二次 §7.2 全映射）：
 
-零业务语义：装配与恢复/落盘语义全在 bootstrap.py 与各层服务，本文件只做
-参数解包、调用与输出渲染（蓝图 §3"main.py 仅 argparse 转发"的承接位）。
+- 运行面（不产事件）：init / assemble / run / commit / status / replay；
+- 人工语义事件入口：approve / deny（3003/3013）、override（2005）、inject（4018）、
+  anchor（4019）、grant / revoke（3011/3012）、promote / demote（3007/3008）、
+  freeze / unfreeze（3009/3010）、config set（无词位→0998 收录→升号链）；
+- 只读观测面（不产事件）：signals / trace / audit（D16 拉取式；provenance 下钻）；
+- append 墓碑：D5 裁定——unit/batch 四词（4003-4006）CLI 直落白名单移除
+  （迁移中介会话 checked 路径），2005 走 override 专属命令；任何 append 调用
+  fail-closed 报错（保留显式错误面而非 argparse 无声 invalid choice）。
 
-append 接入策略（fail-closed）：CLI 只放行人工语义事件（生命周期 + 用户覆盖）；
-审计事件（系统路径产生）、call_id 配对类（tool_call/tool_result/handoff）、
-生成型事件（必须 GeneratedEvent 构造）、其余系统事件（如 assemble_select——P1
-决策载体）一律拒绝，零落盘。此白名单属接入域策略，不进 protocol 词表。
+零业务语义：装配与落账语义全在 bootstrap.py 与各层服务，本文件只做参数解包、
+调用与输出渲染（蓝图 §3"main.py 仅 argparse 转发"的承接位）。
 """
 
 import argparse
@@ -24,28 +27,26 @@ import uuid_utils
 from harness.bootstrap import (
     bootstrap,
     commit_and_record,
+    config_set,
     detect_approval_gaps,
     grant_approval,
     init_repo,
+    make_orchestrator,
+    mark_anchor,
     new_session,
+    override_decision,
     record_replay_findings,
     recover_torn_tails,
+    unfreeze_writer,
+    user_inject,
 )
+from harness.product.audit_browser import AuditBrowser
+from harness.product.receipt_renderer import ReceiptRenderer
 from harness.protocol.canonical import JSONValue
-from harness.protocol.event import EventDraft
 from harness.protocol.refs import ContentRef
 from harness.runtime.factory import make_agent_runtime
 
 VERSION = "0.1.0"
-
-#: CLI append 白名单：人工语义事件（接入域策略，非协议词表）
-CLI_APPENDABLE_EVENT_TYPES: tuple[str, ...] = (
-    "4003",
-    "4004",
-    "4005",
-    "4006",
-    "2005",
-)
 
 #: assemble 默认预算（与 BAILU smoke 先例一致，tools/bailu_smoke.py）
 DEFAULT_ASSEMBLE_BUDGET = 10_000
@@ -55,14 +56,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harness", description="git-manage-harness")
     parser.add_argument("--version", action="version", version=VERSION)
     sub = parser.add_subparsers(dest="command")
-    for name in ("init", "replay", "status"):
+    for name in ("init", "replay", "status", "signals"):
         cmd = sub.add_parser(name)
         cmd.add_argument("path", nargs="?", default=".")
-    append = sub.add_parser("append", help="人工落一条生命周期/用户覆盖事件（checked 路径）")
-    append.add_argument("event_type", help=f"{'/'.join(CLI_APPENDABLE_EVENT_TYPES)}")
+    append = sub.add_parser(
+        "append", help="（已移除·D5 裁定墓碑）CLI 直落白名单移除——四词迁中介会话"
+    )
+    append.add_argument("event_type")
     append.add_argument("path", nargs="?", default=".")
-    append.add_argument("--intent", default="cli-append", help="事件 intent（默认 cli-append）")
-    append.add_argument("--payload", default=None, help="payload JSON 对象串")
+    append.add_argument("--intent", default=None)
+    append.add_argument("--payload", default=None)
     assemble = sub.add_parser("assemble", help="手动装配（决策落 assemble_select，P1）")
     assemble.add_argument("path", nargs="?", default=".")
     assemble.add_argument("--budget", type=int, default=DEFAULT_ASSEMBLE_BUDGET, help="预算字符数")
@@ -80,37 +83,133 @@ def main(argv: list[str] | None = None) -> int:
     commit = sub.add_parser("commit", help="语义边界 commit（trailer 锚点 (seq, uuid_v7)，P14）")
     commit.add_argument("path", nargs="?", default=".")
     commit.add_argument("-m", "--message", default=None, help="commit 主题")
-    approve = sub.add_parser("approve", help="批准/否决待批请求（审批流）")
-    approve.add_argument("required_uuid", help="approval_required 事件的 uuid_v7")
-    approve.add_argument("--reject", action="store_true", help="否决而非批准")
-    approve.add_argument("path", nargs="?", default=".")
+    for name, help_text, with_reject in (
+        ("approve", "批准待批请求（3003，编排代落）", True),
+        ("deny", "否决待批请求（3013，编排代落）", False),
+    ):
+        cmd = sub.add_parser(name, help=help_text)
+        cmd.add_argument("required_uuid", help="approval_required 事件的 uuid_v7")
+        if with_reject:
+            cmd.add_argument("--reject", action="store_true", help="否决而非批准")
+        cmd.add_argument("path", nargs="?", default=".")
+    override = sub.add_parser("override", help="用户覆盖判定（2005，编排代落）")
+    override.add_argument("decision_ref", help="判定引用（被覆盖判定的回指）")
+    override.add_argument("path", nargs="?", default=".")
+    inject = sub.add_parser("inject", help="用户介入指令（4018，目标角色）")
+    inject.add_argument("target_writer")
+    inject.add_argument("instruction")
+    inject.add_argument("path", nargs="?", default=".")
+    anchor = sub.add_parser("anchor", help="手动锚点（4019，编排代落）")
+    anchor.add_argument("note")
+    anchor.add_argument("path", nargs="?", default=".")
+    config = sub.add_parser("config", help="配置变更（无词位→0998 收录→升号链）")
+    config.add_argument("key")
+    config.add_argument("value")
+    config.add_argument("path", nargs="?", default=".")
+    grant = sub.add_parser("grant", help="授予（3011，编排代落）")
+    grant.add_argument("target_writer")
+    grant.add_argument("path", nargs="?", default=".")
+    grant.add_argument(
+        "--scope", action="append", required=True, help="file:/tools: 路径（可重复）"
+    )
+    grant.add_argument("--ref", required=True, help="批准引用（3003）")
+    revoke = sub.add_parser("revoke", help="收回（3012，编排代落；终态证据经投影确认）")
+    revoke.add_argument("target_writer")
+    revoke.add_argument("path", nargs="?", default=".")
+    revoke.add_argument("--evidence", required=True, help="终态证据 JSON 对象串")
+    promote = sub.add_parser("promote", help="晋升（3007，编排代落）")
+    promote.add_argument("target_writer")
+    promote.add_argument("path", nargs="?", default=".")
+    promote.add_argument("--ref", required=True, help="批准引用（3003）")
+    demote = sub.add_parser("demote", help="降职（3008，编排代落）")
+    demote.add_argument("target_writer")
+    demote.add_argument("path", nargs="?", default=".")
+    demote.add_argument("--ref", required=True, help="批准引用（3003）")
+    freeze = sub.add_parser("freeze", help="冻结（3009，编排代落；快照入 payload）")
+    freeze.add_argument("target_writer")
+    freeze.add_argument("path", nargs="?", default=".")
+    freeze.add_argument("--reason", required=True)
+    freeze.add_argument(
+        "--snapshot", required=True, help="置空快照 JSON 对象串（解冻回填依据）"
+    )
+    unfreeze = sub.add_parser("unfreeze", help="解冻（3010，只认用户侧批准；快照自 3009 账上回填）")
+    unfreeze.add_argument("target_writer")
+    unfreeze.add_argument("path", nargs="?", default=".")
+    unfreeze.add_argument("--ref", required=True, help="用户侧批准引用")
+    trace = sub.add_parser("trace", help="信号下钻（provenance → 事件依据集，只读）")
+    trace.add_argument("signal_id")
+    trace.add_argument("path", nargs="?", default=".")
+    audit = sub.add_parser("audit", help="审计浏览（全序键列+过滤，只读）")
+    audit.add_argument("path", nargs="?", default=".")
+    audit.add_argument("--type", default=None, help="事件类型过滤")
+    audit.add_argument("--writer", default=None, help="writer 过滤")
+    audit.add_argument("--reason-code", default=None, help="reason_code 过滤")
+    audit.add_argument("--decision-source", default=None, help="decision_source 过滤")
+    audit.add_argument("--limit", type=int, default=None)
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
         return 0
     try:
-        if args.command == "init":
-            return _cmd_init(args.path)
-        if args.command == "replay":
-            return _cmd_replay(args.path)
-        if args.command == "status":
-            return _cmd_status(args.path)
-        if args.command == "append":
-            return _cmd_append(args.path, args.event_type, args.intent, args.payload)
-        if args.command == "assemble":
-            return _cmd_assemble(args.path, args.budget)
-        if args.command == "run":
-            return _cmd_run(args.path, args.budget, args.model, args.api_key, args.credentials)
-        if args.command == "commit":
-            return _cmd_commit(args.path, args.message)
-        if args.command == "approve":
-            return _cmd_approve(args.path, args.required_uuid, args.reject)
+        return _dispatch(args)
     except FileNotFoundError as err:
         print(f"harness: {err}", file=sys.stderr)
         return 2
     except ValueError as err:
         print(f"harness: {err}", file=sys.stderr)
         return 2
+    return 0
+
+
+def _dispatch(args: argparse.Namespace) -> int:
+    """命令路由（一处收口，便于对读 D5 表）。"""
+    command = args.command
+    if command == "init":
+        return _cmd_init(args.path)
+    if command == "replay":
+        return _cmd_replay(args.path)
+    if command == "status":
+        return _cmd_status(args.path)
+    if command == "append":
+        return _cmd_append_tombstone(args.event_type)
+    if command == "assemble":
+        return _cmd_assemble(args.path, args.budget)
+    if command == "run":
+        return _cmd_run(args.path, args.budget, args.model, args.api_key, args.credentials)
+    if command == "commit":
+        return _cmd_commit(args.path, args.message)
+    if command in ("approve", "deny"):
+        reject = getattr(args, "reject", False) or command == "deny"
+        return _cmd_approve(args.path, args.required_uuid, reject)
+    if command == "override":
+        return _cmd_override(args.path, args.decision_ref)
+    if command == "inject":
+        return _cmd_inject(args.path, args.target_writer, args.instruction)
+    if command == "anchor":
+        return _cmd_anchor(args.path, args.note)
+    if command == "config":
+        return _cmd_config(args.path, args.key, args.value)
+    if command == "grant":
+        return _cmd_grant(args.path, args.target_writer, args.scope, args.ref)
+    if command == "revoke":
+        return _cmd_revoke(args.path, args.target_writer, args.evidence)
+    if command == "promote":
+        return _cmd_role_change(args.path, args.target_writer, args.ref, promote=True)
+    if command == "demote":
+        return _cmd_role_change(args.path, args.target_writer, args.ref, promote=False)
+    if command == "freeze":
+        return _cmd_freeze(args.path, args.target_writer, args.reason, args.snapshot)
+    if command == "unfreeze":
+        return _cmd_unfreeze(args.path, args.target_writer, args.ref)
+    if command == "signals":
+        return _cmd_signals(args.path)
+    if command == "trace":
+        return _cmd_trace(args.path, args.signal_id)
+    if command == "audit":
+        return _cmd_audit(
+            args.path, args.type, args.writer, args.reason_code,
+            args.decision_source, args.limit,
+        )
     return 0
 
 
@@ -163,33 +262,13 @@ def _cmd_status(path: str) -> int:
     return 0
 
 
-def _cmd_append(path: str, event_type: str, intent: str, payload_json: str | None) -> int:
-    if event_type not in CLI_APPENDABLE_EVENT_TYPES:
-        msg = (
-            f"append 只放行 {list(CLI_APPENDABLE_EVENT_TYPES)}（人工语义事件）；"
-            f"{event_type!r} 由系统路径产生或不可手落"
-        )
-        raise ValueError(msg)
-    payload: dict[str, JSONValue] | None = None
-    if payload_json is not None:
-        parsed = json.loads(payload_json)
-        if not isinstance(parsed, dict):
-            msg = "--payload 必须是 JSON 对象"
-            raise ValueError(msg)
-        payload = {str(key): value for key, value in parsed.items()}
-    app = bootstrap(path)
-    session = new_session(app)
-    draft = EventDraft(
-        event_type=event_type,
-        writer_id=session.writer_id,
-        uuid_v7=_new_uuid_v7(),
-        intent=intent,
-        payload=payload,
+def _cmd_append_tombstone(event_type: str) -> int:
+    """D5 裁定墓碑：CLI 直落白名单整体移除（四词迁中介会话 checked 路径；2005→override）。"""
+    msg = (
+        "D5 裁定：CLI 直落白名单已移除——unit/batch 四词（4003-4006）迁移"
+        f"中介会话 checked 路径，2005 用户覆盖走 override 命令；{event_type!r} 不可经 append 直落"
     )
-    receipt = app.ews.append(draft, session)
-    assert len(receipt.affected_event_ids) == 1
-    print(f"已落盘 {event_type}: {receipt.affected_event_ids[0]}")
-    return 0
+    raise ValueError(msg)
 
 
 def _cmd_assemble(path: str, budget: int) -> int:
@@ -256,9 +335,7 @@ def _cmd_commit(path: str, message: str | None) -> int:
     if receipt is None:
         print("commit 拒绝（已落 commit_rejected）")
         return 1
-    print(f"commit: {receipt.commit_hash[:12]}")
-    print(f"锚点: Event-Seq={receipt.event_seq} Event-Uuid={receipt.event_uuid}")
-    print(f"覆盖: {receipt.event_count} 条（全序共 {receipt.total_events}）")
+    print(ReceiptRenderer.render_commit_receipt(receipt))
     return 0
 
 
@@ -272,6 +349,150 @@ def _cmd_approve(path: str, required_uuid: str, reject: bool) -> int:
     print(f"已批准 {required_uuid}")
     print(f"  approval_ref: required_id={ref.required_id} granted_id={ref.granted_id}")
     return 0
+
+
+def _cmd_override(path: str, decision_ref: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = override_decision(app, session, decision_ref)
+    print(f"已覆盖: {uuid}（2005 user_override → orchestrator 分片）")
+    return 0
+
+
+def _cmd_inject(path: str, target_writer: str, instruction: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = user_inject(app, session, target_writer, instruction)
+    print(f"已介入: {uuid}（4018 user_inject → 目标 {target_writer}）")
+    return 0
+
+
+def _cmd_anchor(path: str, note: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = mark_anchor(app, session, note)
+    print(f"已锚定: {uuid}（4019 anchor_marked → orchestrator 分片）")
+    return 0
+
+
+def _cmd_config(path: str, key: str, value: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = config_set(app, session, key, value)
+    print(f"已收录: {uuid}（0998 misc_captured orig_type=config-set→升号链）")
+    return 0
+
+
+def _cmd_grant(path: str, target_writer: str, scope: list[str], ref: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = make_orchestrator(app, session).grant(target_writer, list(scope), ref)
+    print(f"已授予: {uuid}（3011 permission_grant → _audit 分片）")
+    return 0
+
+
+def _cmd_revoke(path: str, target_writer: str, evidence_json: str) -> int:
+    evidence = _parse_json_object(evidence_json, "--evidence")
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = make_orchestrator(app, session).revoke(target_writer, evidence)
+    print(f"已收回: {uuid}（3012 permission_revoke → _audit 分片）")
+    return 0
+
+
+def _cmd_role_change(path: str, target_writer: str, ref: str, *, promote: bool) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    orchestrator = make_orchestrator(app, session)
+    if promote:
+        uuid = orchestrator.promote(target_writer, ref)
+        print(f"已晋升: {uuid}（3007 permission_promote → _audit 分片）")
+    else:
+        uuid = orchestrator.demote(target_writer, ref)
+        print(f"已降职: {uuid}（3008 permission_demote → _audit 分片）")
+    return 0
+
+
+def _cmd_freeze(path: str, target_writer: str, reason: str, snapshot_json: str) -> int:
+    snapshot = _parse_json_object(snapshot_json, "--snapshot")
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = make_orchestrator(app, session).freeze(target_writer, snapshot, reason=reason)
+    print(f"已冻结: {uuid}（3009 role_freeze → _audit 分片）")
+    return 0
+
+
+def _cmd_unfreeze(path: str, target_writer: str, ref: str) -> int:
+    app = bootstrap(path)
+    session = new_session(app)
+    uuid = unfreeze_writer(app, session, target_writer, ref)
+    print(f"已解冻: {uuid}（3010 role_unfreeze → _audit 分片；快照自 3009 账上回填）")
+    return 0
+
+
+def _cmd_signals(path: str) -> int:
+    app = bootstrap(path)
+    for signal in app.projector.signals():
+        basis = "判定依据" if signal.verdict_basis else "纯运行态（不作判定依据）"
+        handle = signal.provenance_handle if signal.provenance_handle else "—"
+        value = json.dumps(signal.value, ensure_ascii=False, default=str)
+        print(f"[{signal.layer}] {signal.signal_id} = {value}（{basis}；provenance={handle}）")
+        if signal.note:
+            print(f"    note: {signal.note}")
+    return 0
+
+
+def _cmd_trace(path: str, signal_id: str) -> int:
+    app = bootstrap(path)
+    match = next(
+        (sig for sig in app.projector.signals() if sig.signal_id == signal_id), None
+    )
+    if match is None or match.provenance_handle is None:
+        msg = f"未找到账本派生信号 {signal_id!r}"
+        raise ValueError(msg)
+    events = app.index.resolve_provenance(match.provenance_handle)
+    print(f"{match.layer}/{match.signal_id}: {len(events)} 条事件依据")
+    for event in events:
+        print(f"  {event.writer_id}#{event.seq} {event.event_type} {event.uuid_v7}")
+    return 0
+
+
+def _cmd_audit(
+    path: str,
+    event_type: str | None,
+    writer_id: str | None,
+    reason_code: str | None,
+    decision_source: str | None,
+    limit: int | None,
+) -> int:
+    app = bootstrap(path)
+    rows = AuditBrowser(app.query).rows(
+        writer_id=writer_id,
+        event_type=event_type,
+        reason_code=reason_code,
+        decision_source=decision_source,
+        limit=limit,
+    )
+    if not rows:
+        print("（无匹配事件）")
+        return 0
+    for row in rows:
+        extras = ""
+        if row.reason_code:
+            extras += f" reason={row.reason_code}"
+        if row.decision_source:
+            extras += f" source={row.decision_source}"
+        print(f"{row.key} {row.event_type} {row.uuid_v7} | {row.intent}{extras}")
+    return 0
+
+
+def _parse_json_object(raw: str, flag: str) -> dict[str, JSONValue]:
+    """JSON 对象串 → dict（非对象/坏串 fail-closed）。"""
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        msg = f"{flag} 必须是 JSON 对象"
+        raise ValueError(msg)
+    return {str(key): value for key, value in parsed.items()}
 
 
 def _new_uuid_v7() -> str:

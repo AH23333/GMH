@@ -17,6 +17,7 @@
 """
 
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,8 +27,11 @@ import uuid_utils
 from harness.context.assemble_service import AssembleService
 from harness.context.token_estimator import TokenEstimator
 from harness.context.view_builder import ViewBuilder
+from harness.governance.approval_store import ReplayApprovalStore
+from harness.governance.orchestrator import GovOrchestrator
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
+from harness.product.signal_projector import SignalProjector
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
@@ -48,6 +52,7 @@ from harness.versioning.commit_service import (
 from harness.versioning.event_write_service import EventWriteService
 from harness.versioning.query_service import QueryService
 from harness.versioning.replay_service import ReplayResult, ReplayService
+from harness.versioning.retrospect_index import RetrospectIndex
 
 DEFAULT_WRITER = "main"
 
@@ -98,6 +103,9 @@ class App:
     ews: EventWriteService
     replay: ReplayService
     query: QueryService
+    index: RetrospectIndex
+    projector: SignalProjector
+    approvals: ReplayApprovalStore
     commit_service: CommitService
     token_estimator: TokenEstimator
     view_builder: ViewBuilder
@@ -175,6 +183,9 @@ def bootstrap(
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
     query = QueryService(replay)  # 蓝图 §7.1 第 4 步：只读门面随重放同批
+    index = RetrospectIndex(query)  # F2：回溯索引（provenance 登记解析）
+    projector = SignalProjector(query, index)  # F3：信号投影器（拉取式 D16）
+    approvals = ReplayApprovalStore(query)  # B3：审批状态视图（3013 pending 校验）
     git_port = CliGitPort(root)
     commit_service = CommitService(git_port, replay)  # 蓝图 §7.1 第 6 步：CommitService
     token_estimator = TokenEstimator()  # 蓝图 §7.1 第 6 步：L3 装配三件套
@@ -195,6 +206,9 @@ def bootstrap(
         ews=ews,
         replay=replay,
         query=query,
+        index=index,
+        projector=projector,
+        approvals=approvals,
         commit_service=commit_service,
         token_estimator=token_estimator,
         view_builder=view_builder,
@@ -409,6 +423,134 @@ def grant_approval(
         session,
     )
     return None
+
+
+def make_orchestrator(app: App, session: SessionContext) -> GovOrchestrator:
+    """D5 编排代落工厂（grant/revoke/promote/demote/freeze/unfreeze 命令面共用）。
+
+    D8 前置=只读重放校验（chain_breaks 即抛，fail-closed 不代落）；TTL 时钟源
+    =墙钟毫秒（与审批仓读时求值同源约定）。
+    """
+
+    def replay_check() -> None:
+        result = app.replay.replay()
+        if result.chain_breaks:
+            msg = (
+                f"D8 脏流即抛：chain_breaks={len(result.chain_breaks)}"
+                "（fail-closed，不代落）"
+            )
+            raise ValueError(msg)
+
+    return GovOrchestrator(
+        app.ews,
+        session,
+        replay_check=replay_check,
+        now_ms=lambda: time.time_ns() // 1_000_000,
+        approvals=app.approvals,
+    )
+
+
+def override_decision(app: App, session: SessionContext, decision_ref: str) -> str:
+    """2005 用户覆盖（D5：编排代落 → orchestrator 分片）。
+
+    "账永不假"：覆盖不改写既有判定——只追加覆盖事件（2005 编排●，
+    审计出口白名单内）。
+    """
+    if not decision_ref:
+        msg = "override 必带判定引用"
+        raise ValueError(msg)
+    receipt = app.ews.append_event_audit(
+        "2005",
+        {
+            "decision_ref": decision_ref,
+            "actor": session.writer_id,
+            "decision_source": "human",
+        },
+        session,
+    )
+    return receipt.affected_event_ids[0]
+
+
+def user_inject(
+    app: App, session: SessionContext, target_writer: str, instruction: str
+) -> str:
+    """4018 用户介入（D5：目标角色线——common ● checked 路径，payload 载目标+指令）。"""
+    if not target_writer or not instruction:
+        msg = "inject 必带目标 writer 与指令"
+        raise ValueError(msg)
+    draft = EventDraft(
+        event_type="4018",
+        writer_id=session.writer_id,
+        uuid_v7=str(uuid_utils.uuid7()),
+        intent="user-inject",
+        payload={"target": target_writer, "instruction": instruction},
+    )
+    receipt = app.ews.append(draft, session)
+    return receipt.affected_event_ids[0]
+
+
+def mark_anchor(app: App, session: SessionContext, note: str) -> str:
+    """4019 手动锚点（D5：编排代落 → orchestrator 分片；note 必有——锚点可读）。"""
+    if not note:
+        msg = "anchor 必带备注"
+        raise ValueError(msg)
+    receipt = app.ews.append_event_audit(
+        "4019",
+        {"note": note, "actor": session.writer_id},
+        session,
+    )
+    return receipt.affected_event_ids[0]
+
+
+def config_set(app: App, session: SessionContext, key: str, value: str) -> str:
+    """配置变更（D5：无专用词位 → 0998 收录→升号链）。
+
+    行为类配置变更即事件（初设 §1.4"配置"面）；同型 ≥2 触发升号告警
+    （F3 信号投影器 misc-promotion-alert，不变量 8）。
+    """
+    if not key:
+        msg = "config set 必带键名"
+        raise ValueError(msg)
+    receipt = app.ews.append_event_audit(
+        "0998",
+        {
+            "orig_type": "config-set",
+            "key": key,
+            "value": value,
+            "first_writer": session.writer_id,
+        },
+        session,
+    )
+    return receipt.affected_event_ids[0]
+
+
+def unfreeze_writer(
+    app: App, session: SessionContext, target_writer: str, user_approval_ref: str
+) -> str:
+    """3010 解冻（D5）：回填快照取自目标最近 3009 账上记录（账上可查，不凭记忆）。
+
+    前置 fail-closed：目标无 3009、或最近记录已是 3010（已解冻）即抛；
+    只认用户侧批准引用（触发表硬规则——orchestrator.unfreeze 内校验）。
+    """
+    if not user_approval_ref:
+        msg = "解冻只认用户侧批准引用（触发表硬规则）"
+        raise ValueError(msg)
+    trail = [
+        event
+        for event in app.query.ordered_events()
+        if event.event_type in ("3009", "3010")
+        and (event.payload or {}).get("target") == target_writer
+    ]
+    if not trail or trail[-1].event_type == "3010":
+        msg = f"目标 {target_writer!r} 无待解冻的 3009 记录（fail-closed）"
+        raise ValueError(msg)
+    snapshot = (trail[-1].payload or {}).get("snapshot")
+    if not isinstance(snapshot, dict) or not snapshot:
+        msg = f"目标 {target_writer!r} 的 3009 快照缺失（解冻回填依据不存在）"
+        raise ValueError(msg)
+    return make_orchestrator(app, session).unfreeze(
+        target_writer, snapshot, user_approval_ref=user_approval_ref
+    )
 
 
 def detect_approval_gaps(app: App) -> tuple[ApprovalGap, ...]:

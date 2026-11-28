@@ -44,7 +44,10 @@ ALLOWED_IMPORTERS: dict[str, set[str]] = {
         "security",
         "session",
     },
-    "integration": {"runtime", "protocol", "bootstrap", "session"},
+    #: product（F4）：L6 控制面消费 L7 可观测——三次图 7-1 SIGP→CP（用户控制面）
+    #: + 初设 §1.4"呈现端=用户控制面（L6）"；CLI 渲染（receipt_renderer/audit_browser）
+    #: 与只读查询面经此边。
+    "integration": {"runtime", "protocol", "bootstrap", "session", "product"},
     "product": {"protocol", "versioning", "runtime", "integration"},
     "security": {"protocol"},
 }
