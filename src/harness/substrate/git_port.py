@@ -27,6 +27,12 @@ class GitPort(Protocol):
 
     def last_trailers(self) -> dict[str, str] | None: ...
 
+    def remote_push(self, project_repo: Path, remote: str,
+                    refspec: str = "HEAD") -> None: ...
+
+    def remote_fetch(self, project_repo: Path, remote: str,
+                     refspec: str = "") -> None: ...
+
     def worktree_add(self, project_repo: Path, worktree_path: Path,
                      *, create_branch: str | None = None) -> None: ...
 
@@ -63,8 +69,10 @@ def _run_git(repo: Path, *args: str, stdin_text: str | None = None) -> str:
 class CliGitPort:
     """subprocess git CLI 实现（主进程单例，蓝图 §4 CliGitPort）。"""
 
-    def __init__(self, repo_path: Path) -> None:
+    def __init__(self, repo_path: Path,
+                 *, remote_allowlist: tuple[str, ...] = ()) -> None:
         self._repo = Path(repo_path)
+        self._remote_allowlist = tuple(remote_allowlist)
 
     def is_git_repo(self) -> bool:
         completed = subprocess.run(
@@ -96,6 +104,51 @@ class CliGitPort:
         self.stage_all()
         _run_git(self._repo, "commit", "--file", "-", stdin_text=message)
         return _run_git(self._repo, "rev-parse", "HEAD").strip()
+
+    # --- 远程操作走代理（E2：git 网络面 = 唯一可触网实体 EgressProxy 的允许域）---
+
+    @staticmethod
+    def _remote_host(remote: str) -> str | None:
+        """远程地址 → 主机名（本地路径/无主机 → None=非网络面，放行）。"""
+        if "://" not in remote and "@" not in remote:
+            return None  # 本地路径
+        if remote.startswith("file://"):
+            return None  # file:// = 本机文件传输（非网络面）
+        if "://" in remote:  # https/http/ssh 形态统一取 // 后首段
+            rest = remote.split("://", 1)[1]
+            return rest.split("/", 1)[0].split("@", 1)[-1] or None
+        if "@" in remote:  # scp 形态 git@host:path
+            return remote.rsplit("@", 1)[1].split(":", 1)[0] or None
+        return None
+
+    def _remote_guard(self, remote: str) -> None:
+        """E2 fail-closed：网络面 remote 必须 host 命中 allowlist；
+        无 allowlist（未配代理域）→ 一律拒绝（git 网络面只能走 EgressProxy）。"""
+        host = self._remote_host(remote)
+        if host is None:
+            return  # 本地路径（测试/同机仓）非网络面
+        if not self._remote_allowlist:
+            msg = f"git 远程操作未配 allowlist（E2：网络面走 EgressProxy）——拒绝 {host!r}"
+            raise RuntimeError(msg)
+        from fnmatch import fnmatchcase
+
+        if not any(fnmatchcase(host, pat) for pat in self._remote_allowlist):
+            msg = f"git 远程主机 {host!r} 不在 allowlist（E2 fail-closed）"
+            raise RuntimeError(msg)
+
+    def remote_push(self, project_repo: Path, remote: str,
+                    refspec: str = "HEAD") -> None:
+        """项目树/账本树远程推送（E2：allowlist 前置拦截，走代理由装配方以
+        git http.proxy 环境实现——本方法保证"不出 allowlist 就不触网"）。"""
+        self._remote_guard(remote)
+        _run_git(Path(project_repo), "push", remote, refspec)
+
+    def remote_fetch(self, project_repo: Path, remote: str,
+                     refspec: str = "") -> None:
+        """远程拉取（同 E2 守卫）。"""
+        self._remote_guard(remote)
+        args = ["fetch", remote] + ([refspec] if refspec else [])
+        _run_git(Path(project_repo), *args)
 
     # --- worktree 管理（C4/D31：worker 只读 worktree 隔离面）---
 
