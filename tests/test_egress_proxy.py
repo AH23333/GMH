@@ -320,10 +320,13 @@ class TestModuleEntry:
         src_root = Path(__import__("harness").__file__).resolve().parents[1]
         env = dict(os.environ)
         env["PYTHONPATH"] = str(src_root) + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONIOENCODING"] = "utf-8"  # 偏移台账-05：Windows GBK 控制台 × 子进程 UTF-8 输出
         result = subprocess.run(
             [sys.executable, "-m", "harness.security.egress_proxy", "--help"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             env=env,
             timeout=30,
         )

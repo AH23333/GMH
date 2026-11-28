@@ -54,7 +54,7 @@ class StubModelPort:
         self.calls += 1
         ref = self._content.put(text.encode("utf-8"), "text")
         return EventDraft(
-            event_type="intermediary_judgment",
+            event_type="generated_output",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",
@@ -101,13 +101,13 @@ def event_types(app: Any) -> list[str]:
 
 class TestSingleTurn:
     def test_p1_assemble_select_precedes_judgment(self, tmp_path: Path) -> None:
-        """P1：assemble_select 先于 intermediary_judgment 落盘。"""
+        """P1：assemble_select 先于 generated_output 落盘。"""
         app, loop, session = make_loop(tmp_path, ["最终裁决：一切正常"])
         loop.run_turn(10_000, session)
         types = event_types(app)
         assert "assemble_select" in types
-        assert "intermediary_judgment" in types
-        assert types.index("assemble_select") < types.index("intermediary_judgment")
+        assert "generated_output" in types
+        assert types.index("assemble_select") < types.index("generated_output")
 
     def test_text_only_turn_no_tool_events(self, tmp_path: Path) -> None:
         """纯文本输出：无 tool_call / tool_result，tool_rounds=0。"""
@@ -133,7 +133,7 @@ class TestSingleTurn:
         for event in app.query.ordered_events():
             if event.event_type in (
                 "assemble_select",
-                "intermediary_judgment",
+                "generated_output",
                 "tool_call",
                 "tool_result",
             ):
@@ -164,7 +164,7 @@ class TestToolRound:
         """指令 → 工具 → 重装配 → 纯文本收束：最终 judgment 是文本裁决。"""
         app, loop, session = make_loop(tmp_path, [TOOL_INSTRUCTION, "工具完成，收束"])
         outcome = loop.run_turn(10_000, session)
-        judgments = app.query.events_of_type("intermediary_judgment")
+        judgments = app.query.events_of_type("generated_output")
         assert len(judgments) == 2
         final = judgments[-1]
         assert outcome.judgment_uuid == final.uuid_v7
@@ -282,7 +282,7 @@ class TestModelRetry:
                     raise ValueError(msg)
                 ref = self._content.put("重试后真实裁决".encode(), "text")
                 return EventDraft(
-                    event_type="intermediary_judgment",
+                    event_type="generated_output",
                     writer_id=session.writer_id,
                     uuid_v7=str(uuid_utils.uuid7()),
                     intent="respond",
@@ -297,7 +297,7 @@ class TestModelRetry:
         app, loop, session = self.make_flaky_loop(tmp_path, FlakyModelPort)
         outcome = loop.run_turn(10_000, session)
         assert outcome.judgment_uuid != ""
-        assert len(app.query.events_of_type("intermediary_judgment")) == 1
+        assert len(app.query.events_of_type("generated_output")) == 1
 
     def test_retry_exhausted_raises(self, tmp_path: Path) -> None:
         """持续形态错：重试一次耗尽后 ValueError 冒出（不无限重试）。"""

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from harness.protocol.decision import SYSTEM_WRITER_ID
 from harness.bootstrap import bootstrap, init_repo, new_session
 from harness.integration.cli import main
 
@@ -68,8 +69,8 @@ class TestAppend:
         assert main(["append", "user_override", str(repo)]) == 0
         app = bootstrap(repo)
         session = new_session(app)
-        events = list(app.event_store.read_shard(session.writer_id))
-        assert [e.event_type for e in events] == ["user_override"]
+        events = list(app.event_store.read_shard(SYSTEM_WRITER_ID))
+        assert [e.event_type for e in events] == ["user_override"]  # A7：2005=编排●→orchestrator
 
     def test_custom_intent(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
@@ -98,7 +99,7 @@ class TestAppend:
 
     def test_generated_type_rejected(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "intermediary_judgment", str(repo)]) == 2
+        assert main(["append", "generated_output", str(repo)]) == 2
         app = bootstrap(repo)
         session = new_session(app)
         assert not list(app.event_store.read_shard(session.writer_id))

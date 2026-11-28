@@ -21,8 +21,8 @@ from harness.protocol.canonical import JSONValue
 from harness.protocol.hlc import HLC
 from harness.protocol.refs import ApprovalRef
 from harness.protocol.registry import (
-    EVENT_TYPES,
     OUTPUT_KINDS,
+    resolve_event_type,
 )
 from harness.protocol.schema import CURRENT_VERSION
 
@@ -52,10 +52,11 @@ class Event(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        spec = EVENT_TYPES.get(self.event_type)
-        if spec is None:
+        try:
+            spec = resolve_event_type(self.event_type)
+        except KeyError as exc:
             msg = f"未登记的 event_type: {self.event_type!r}（词表纪律：先登记后使用）"
-            raise ValueError(msg)
+            raise ValueError(msg) from exc
         if self.output_kind not in OUTPUT_KINDS:
             msg = f"未登记的 output_kind: {self.output_kind!r}（词表纪律：先登记后使用）"
             raise ValueError(msg)
@@ -144,9 +145,11 @@ class EventDraft(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        if self.event_type not in EVENT_TYPES:
+        try:
+            resolve_event_type(self.event_type)
+        except KeyError as exc:
             msg = f"未登记的 event_type: {self.event_type!r}（词表纪律：先登记后使用）"
-            raise ValueError(msg)
+            raise ValueError(msg) from exc
         if self.output_kind is not None and self.output_kind not in OUTPUT_KINDS:
             msg = f"未登记的 output_kind: {self.output_kind!r}（词表纪律：先登记后使用）"
             raise ValueError(msg)
@@ -154,14 +157,19 @@ class EventDraft(BaseModel):
 
 
 def parse_event(raw: dict) -> Event:
-    """从原始 JSON dict 解析事件：按注册表 kind 选 Event / GeneratedEvent。"""
+    """从原始 JSON dict 解析事件：按注册表 kind 选 Event / GeneratedEvent。
+
+    接受三种键（resolve_event_type）：wire 编号串（"4009"）/规范英文名/历史 alias
+    （intermediary_judgment 等）——历史分片重放兼容（批次 A 改名随动）。
+    """
     event_type = raw.get("event_type")
     if not isinstance(event_type, str):
         msg = "事件缺少 event_type"
         raise ValueError(msg)
-    spec = EVENT_TYPES.get(event_type)
-    if spec is None:
+    try:
+        spec = resolve_event_type(event_type)
+    except KeyError as exc:
         msg = f"未登记的 event_type: {event_type!r}（词表纪律：先登记后使用）"
-        raise ValueError(msg)
+        raise ValueError(msg) from exc
     cls = GeneratedEvent if spec.kind == "generated" else Event
     return cls.model_validate(raw)

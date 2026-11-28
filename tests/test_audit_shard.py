@@ -75,7 +75,7 @@ class TestAuditShard:
             intent="伪装审计 writer",
             decision="allow",
         )
-        with pytest.raises(ValueError, match="审计 writer"):
+        with pytest.raises(ValueError, match="只能经 audit 路径写入"):
             app.ews.append_event_checked(draft, session)
 
     def test_append_route_transfers_audit_draft_fields(self, tmp_path: Path) -> None:
@@ -112,8 +112,9 @@ class TestAuditShard:
         assert [e.event_type for e in result.events] == ["commit_rejected"]
         assert result.events[0].writer_id == AUDIT_WRITER_ID
 
-    def test_pep_denied_lands_in_audit_shard(self, tmp_path: Path) -> None:
-        """PEP 拒绝审计（pep_denied）同样落 _audit 分片。"""
+    def test_pep_denied_lands_in_actor_shard(self, tmp_path: Path) -> None:
+        """A7：PEP 拒绝审计（3001 pep_denied）=actor 自落（评审矩阵 ●普通）；
+        _audit 收窄到治理/审计词（3004-3013）。"""
         repo = _init(tmp_path)
         app = bootstrap(repo)
         session = new_session(app)
@@ -127,6 +128,6 @@ class TestAuditShard:
         )
         with pytest.raises(Exception, match="deny"):
             app.ews.append_event_checked(draft, session)
-        audit = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in audit] == ["pep_denied"]
-        assert not list(app.event_store.read_shard(session.writer_id))
+        actor = list(app.event_store.read_shard(session.writer_id))
+        assert [e.event_type for e in actor] == ["pep_denied"]
+        assert not list(app.event_store.read_shard(AUDIT_WRITER_ID))

@@ -81,7 +81,7 @@ class TestBootstrap:
         app = bootstrap(make_repo(tmp_path))
         session = new_session(app)
         app.ews.append_event_audit("pep_denied", {"probe": "bind-check"}, session)
-        events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
+        events = list(app.event_store.read_shard(session.writer_id))
         assert len(events) == 1
         assert events[0].event_type == "pep_denied"
 

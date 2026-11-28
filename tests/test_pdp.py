@@ -144,7 +144,7 @@ class TestAIClassifierPDP:
     def test_classifier_decision_passthrough(self, tmp_path: Path) -> None:
         expected = Decision(
             result="deny",
-            reason_code="role-mismatch",
+            reason_code="no-such-domain",
             decision_source=CLASSIFIER_SOURCE,
         )
 

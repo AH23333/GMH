@@ -38,12 +38,17 @@ from harness.protocol.canonical import (
     jcs_sha256_hex,
     loads_strict,
 )
-from harness.protocol.decision import AUDIT_EVENT_TYPES, AUDIT_WRITER_ID, Decision
+from harness.protocol.decision import (
+    AUDIT_EVENT_TYPES,
+    AUDIT_WRITER_ID,
+    SYSTEM_WRITER_ID,
+    Decision,
+)
 from harness.protocol.event import Event, EventDraft, GeneratedEvent
 from harness.protocol.hlc import HLC
 from harness.protocol.receipt import Receipt
 from harness.protocol.refs import ContentRef
-from harness.protocol.registry import EVENT_TYPES
+from harness.protocol.registry import EventTypeSpec, resolve_event_type
 from harness.protocol.view import ViewObject
 from harness.session import SessionContext
 from harness.substrate.clock import Clock
@@ -95,12 +100,28 @@ class EventWriteService:
     # --- 蓝图 §9 唯一入口 ---
 
     def append(self, event: EventDraft, session: SessionContext) -> Receipt:
-        """按事件类型路由（架构 7.2）：审计类型走 audit（draft 透传，不静默
-        丢 intent/decision/uuid——writer 强制 _audit，LF-02），其余走 checked。"""
-        if event.event_type in AUDIT_EVENT_TYPES:
-            audit_draft = event.model_copy(update={"writer_id": AUDIT_WRITER_ID})
-            return self._append(audit_draft, session, None)
+        """按事件类型路由（架构 7.2 + A7 四臂）：审计出口词位（24 集）走 audit
+        路径并按 W3 四臂路由分片；其余走 checked（先过 PEP）。"""
+        spec = resolve_event_type(event.event_type)
+        if spec.en in AUDIT_EVENT_TYPES:
+            routed = event.model_copy(
+                update={"writer_id": self._route_writer(spec, session.writer_id)}
+            )
+            return self._append(routed, session, None)
         return self.append_event_checked(event, session)
+
+    @staticmethod
+    def _route_writer(spec: EventTypeSpec, session_writer: str) -> str:
+        """A7 路由四臂（二次 §3.1 W3 / 四次 §3.7）：
+        3001-3003 角色自落（actor 分片）；3004-3013 治理/审计词 → `_audit`
+        保留分片；系统观测词（编排列 ●）→ orchestrator 分片；其余=调用方分片。"""
+        if 3001 <= spec.code <= 3003:
+            return session_writer
+        if 3004 <= spec.code <= 3013:
+            return AUDIT_WRITER_ID
+        if spec.attribution.get("orchestrator") == "●":
+            return SYSTEM_WRITER_ID
+        return session_writer
 
     def persist_view(self, vo: ViewObject, session: SessionContext) -> str:
         """A3：引用对象先在 ContentStore 落盘（逐 ref 校验），再落 ViewObject。"""
@@ -134,13 +155,14 @@ class EventWriteService:
     def append_event_checked(
         self, event: EventDraft, session: SessionContext
     ) -> Receipt:
-        """checked 路径：先过 PEP；审计类型混入即抛（架构 7.2 WL）；
-        审计 writer 拒收（LF-02 结构性隔离，fail-closed 双保险）。"""
-        if event.event_type in AUDIT_EVENT_TYPES:
+        """checked 路径：先过 PEP；审计出口词位混入即抛（架构 7.2 WL）；
+        保留命名空间 writer 拒收（LF-02 结构性隔离，fail-closed 双保险）。"""
+        spec = resolve_event_type(event.event_type)
+        if spec.en in AUDIT_EVENT_TYPES:
             msg = f"审计事件 {event.event_type!r} 不得走 checked（架构 7.2 WL）"
             raise ValueError(msg)
-        if event.writer_id == AUDIT_WRITER_ID:
-            msg = "审计 writer 只能经 audit 路径写入（LF-02 结构性隔离）"
+        if event.writer_id.startswith("_") or event.writer_id == SYSTEM_WRITER_ID:
+            msg = "保留命名空间 writer 只能经 audit 路径写入（LF-02 结构性隔离）"
             raise ValueError(msg)
         decision = self._pep.check(event, session)
         if decision.result != "allow":
@@ -154,15 +176,17 @@ class EventWriteService:
         session: SessionContext,
     ) -> Receipt:
         """audit 路径：白名单硬校验，跳过 PEP（架构 7.2 WL2；不递归检查）；
-        落专属审计分片（LF-02：writer 固定 _audit，不随会话）。"""
-        if event_type not in AUDIT_EVENT_TYPES:
+        writer 按 A7 四臂路由（3001-3003=actor 自落；3004-3013=_audit；
+        系统观测词=orchestrator）。"""
+        spec = resolve_event_type(event_type)
+        if spec.en not in AUDIT_EVENT_TYPES:
             msg = f"白名单外事件 {event_type!r} 不得跳过 PEP（架构 7.2 WL2）"
             raise ValueError(msg)
         draft = EventDraft(
-            event_type=event_type,
-            writer_id=AUDIT_WRITER_ID,
+            event_type=spec.en,
+            writer_id=self._route_writer(spec, session.writer_id),
             uuid_v7=str(uuid_utils.uuid7()),
-            intent=event_type,
+            intent=spec.en,
             decision="record",
             payload=payload,
         )
@@ -226,7 +250,7 @@ class EventWriteService:
         self, draft: EventDraft, hlc: HLC, seq: int, prev_hash: str
     ) -> Event:
         """EventDraft + 填充值 → Event / GeneratedEvent（按注册表 kind 选类）。"""
-        spec = EVENT_TYPES[draft.event_type]
+        spec = resolve_event_type(draft.event_type)
         common: dict[str, object] = {
             "event_type": draft.event_type,
             "hlc": hlc,

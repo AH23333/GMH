@@ -1,0 +1,709 @@
+{
+ "source": "梳理评审与细化-2026-11-26.md#§3.1",
+ "rev": "714909f",
+ "generated_at": "2026-11-28",
+ "words": [
+  {
+   "code": "0001",
+   "zh": "路由决策",
+   "en": "route_decision",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "0002",
+   "zh": "装配选择落账",
+   "en": "assemble_select",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "0003",
+   "zh": "生成型输出",
+   "en": "intermediary_judgment",
+   "kind": "generated",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "0004",
+   "zh": "调用失败",
+   "en": "model_call_failed",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "0005",
+   "zh": "空响应记录",
+   "en": "model_call_empty",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "0998",
+   "zh": "兜底收录",
+   "en": "misc_captured",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "1001",
+   "zh": "压缩申请",
+   "en": "compression_requested",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "1002",
+   "zh": "压缩执行",
+   "en": "compression_summary",
+   "kind": "generated",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "1003",
+   "zh": "基线题组",
+   "en": "probe_questions",
+   "kind": "generated",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "1004",
+   "zh": "压缩评分",
+   "en": "compression_probe_score",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "1005",
+   "zh": "压缩回滚",
+   "en": "compression_rollback",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "2001",
+   "zh": "未证实警告",
+   "en": "warning_unverified",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "2002",
+   "zh": "分歧警告",
+   "en": "warning_dissent",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "2003",
+   "zh": "分歧观测",
+   "en": "dissent_observed",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "2004",
+   "zh": "阻断触发",
+   "en": "blocking_triggered",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "2005",
+   "zh": "用户覆盖",
+   "en": "user_override",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "2006",
+   "zh": "孤儿工具结果",
+   "en": "warning_orphan_result",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "2007",
+   "zh": "孤儿委派",
+   "en": "warning_orphan_handoff",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "2008",
+   "zh": "循环介入",
+   "en": "loop_detected",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3001",
+   "zh": "拒绝",
+   "en": "pep_denied",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "3002",
+   "zh": "需批准",
+   "en": "approval_required",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "3003",
+   "zh": "已批准",
+   "en": "approval_granted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "3004",
+   "zh": "重复检测",
+   "en": "duplicate_detected",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3005",
+   "zh": "标识冲突",
+   "en": "id_conflict",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3006",
+   "zh": "提交拒绝",
+   "en": "commit_rejected",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3007",
+   "zh": "晋升",
+   "en": "permission_promote",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3008",
+   "zh": "降职",
+   "en": "permission_demote",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3009",
+   "zh": "冻结",
+   "en": "role_freeze",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3010",
+   "zh": "解冻",
+   "en": "role_unfreeze",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3011",
+   "zh": "授予",
+   "en": "permission_grant",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "—",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3012",
+   "zh": "授权收回",
+   "en": "permission_revoke",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "—",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3013",
+   "zh": "审批拒绝",
+   "en": "approval_denied",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3999",
+   "zh": "段落调整",
+   "en": "section_adjusted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "4001",
+   "zh": "代理重启",
+   "en": "egress_restarted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "4002",
+   "zh": "快照丢弃",
+   "en": "snapshot_discarded",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "4003",
+   "zh": "单元开启",
+   "en": "unit_opened",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "●",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4004",
+   "zh": "单元关闭",
+   "en": "unit_closed",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "●",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4005",
+   "zh": "批次开启",
+   "en": "batch_started",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "●",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4006",
+   "zh": "批次关闭",
+   "en": "batch_closed",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "●",
+    "sub": "—",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4007",
+   "zh": "撕裂尾恢复",
+   "en": "torn_tail_recovered",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4008",
+   "zh": "工具调用",
+   "en": "tool_call",
+   "kind": "generated",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "4009",
+   "zh": "工具结果",
+   "en": "tool_result",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": ""
+   }
+  },
+  {
+   "code": "4010",
+   "zh": "委派",
+   "en": "handoff",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4011",
+   "zh": "汇报",
+   "en": "worker_report",
+   "kind": "generated",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4012",
+   "zh": "首视图固化",
+   "en": "worker_context_selected",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "—",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4013",
+   "zh": "委派修订",
+   "en": "handoff_amended",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4014",
+   "zh": "委派撤回",
+   "en": "handoff_retracted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4015",
+   "zh": "委派接受",
+   "en": "handoff_accepted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "○",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4016",
+   "zh": "暂停",
+   "en": "worker_paused",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4017",
+   "zh": "恢复",
+   "en": "worker_resumed",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4018",
+   "zh": "用户介入",
+   "en": "user_inject",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "●",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "●",
+    "orchestrator": "—"
+   }
+  },
+  {
+   "code": "4019",
+   "zh": "手动锚点",
+   "en": "anchor_marked",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "4020",
+   "zh": "AI会话重启",
+   "en": "agent_restarted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "4021",
+   "zh": "请求输入",
+   "en": "input_requested",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "—",
+    "intermediary": "●",
+    "sub": "●",
+    "investigator": "—",
+    "orchestrator": "—"
+   }
+  }
+ ]
+}

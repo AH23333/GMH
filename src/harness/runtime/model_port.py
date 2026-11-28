@@ -1,6 +1,6 @@
 """ModelPort：模型端口协议 + 双适配器（L5 切片 A；蓝图 §8.2 时序 MP 段）。
 
-- ModelPort 产出**生成型 EventDraft**（intermediary_judgment，output_kind
+- ModelPort 产出**生成型 EventDraft**（generated_output，output_kind
   ="text"）：四元 hash 必有（input_hash / model / prompt_version /
   output_hash），hlc/seq/prev_hash 由 EWS 补齐——蓝图 §9 的 GeneratedEvent
   是落盘后形态，端口产出是落盘前 draft（唯一事件入口看护）；
@@ -122,7 +122,7 @@ class ApiModelAdapter:
         envelope_hash = jcs_sha256_hex(response.body)
         ref = self._ews.persist_content(content.encode("utf-8"), "text", session)
         return EventDraft(
-            event_type="intermediary_judgment",
+            event_type="generated_output",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",
@@ -146,7 +146,7 @@ class HumanModelAdapter:
     def invoke(self, input_hash: str, session: SessionContext) -> EventDraft:
         ref = self._ews.persist_content(self._text.encode("utf-8"), "text", session)
         return EventDraft(
-            event_type="intermediary_judgment",
+            event_type="generated_output",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="manual-correction",

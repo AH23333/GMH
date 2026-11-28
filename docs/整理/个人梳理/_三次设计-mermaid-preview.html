@@ -1,0 +1,899 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>body{font-family:sans-serif;margin:2em} pre.mermaid{background:#f8f8f8;padding:1em}</style>
+</head><body><h1>架构三次设计 mermaid 渲染验证（41 块）</h1><h3>图 1-1 Event 类型族</h3><pre class="mermaid">
+classDiagram
+    class Event {
+        &lt;&lt;value object·immutable&gt;&gt;
+        +int schema_version
+        +String event_type
+        +HLC hlc
+        +int seq
+        +String writer_id
+        +UUID uuid_v7
+        +String intent
+        +Decision decision
+        +String prev_hash
+        +HLC causal_parent_hlc
+        +ApprovalRef approval_ref
+        +Payload payload
+        +String reason_code
+        +String decision_source
+    }
+    class GeneratedEvent {
+        +String input_hash
+        +String model
+        +String prompt_version
+        +String output_hash
+    }
+    class EventDraft {
+        &lt;&lt;unpersisted·18字段&gt;&gt;
+        +hlc/seq/prev_hash 由 EWS 补齐
+    }
+    GeneratedEvent --|&gt; Event : 生成型继承
+    EventDraft ..&gt; Event : EWS 补齐后落盘
+    Event o-- &quot;0..1&quot; Decision : decision
+    Event o-- &quot;0..1&quot; ApprovalRef : approval_ref
+    Event o-- &quot;0..1&quot; Payload : payload
+</pre>
+<h3>图 1-2 值对象</h3><pre class="mermaid">
+classDiagram
+    class HLC {
+        +int wall_ms
+        +int logical
+        +advance(now) 单调地板
+        +observe(parent) 收敛归零
+    }
+    class OrderKey {
+        +int wall_ms
+        +int logical
+        +String writer_id
+        +int seq
+        +跨writer全序·唯一排序入口
+    }
+    class ContentRef {
+        +String hash·64位小写hex
+        +Kind kind
+        +String media_type
+    }
+    class ApprovalRef {
+        +UUID required_id
+        +UUID granted_id
+        +一次性消费
+    }
+    class Decision {
+        +Result result
+        +String reason_code
+        +String decision_source
+        +String notes
+    }
+    class SessionContext {
+        +String session_id
+        +String writer_id
+        +String unit_id（可空）
+        +String batch_id（可空）
+        +String slider（滑轨档位在会话）
+    }
+    OrderKey *-- HLC : 含 hlc
+    Event o-- Decision : 判定结果
+    Event o-- ApprovalRef : 审批凭据
+    Event o-- ContentRef : payload refs
+</pre>
+<h3>图 1-3 生成型/确定型二分</h3><pre class="mermaid">
+classDiagram
+    class Event {
+        基类=共同契约（图 1-1 字段全集）
+    }
+    class DeterministicEvent {
+        确定型 49 词·机械复算
+        input_hash 为空
+    }
+    class GeneratedEvent {
+        生成型 5 词·0003/1002/1003/4008/4011
+        input_hash 必有
+    }
+    DeterministicEvent --|&gt; Event
+    GeneratedEvent --|&gt; Event : 生成型继承
+    ViewObject ..&gt; GeneratedEvent : input_hash 解引用
+</pre>
+<h3>图 1-4 注册表与扩展位（L0·AF-08 先登记后使用）</h3><pre class="mermaid">
+classDiagram
+    class EventTypeSpec {
+        &lt;&lt;registry·protocol/registry.py&gt;&gt;
+        +EVENT_TYPES 常量表（54 词）
+        +逐词=编号/英文/类/归属
+    }
+    class DecisionCodes {
+        &lt;&lt;registry·protocol/decision.py&gt;&gt;
+        +REASON_CODES（A1 登记）
+        +DECISION_SOURCES
+        +AUDIT_EVENT_TYPES
+    }
+    class ExtensionRegistry {
+        &lt;&lt;扩展注册表·新词唯一入口&gt;&gt;
+        升号链终点入册
+    }
+    class ObsFallback {
+        0998 兜底观测（无队列直落）
+        同型第 2 次→升号义务
+    }
+    class PromoteTrace {
+        3999 专职留痕
+        历史 0998 无损解读
+    }
+    ObsFallback ..&gt; PromoteTrace : 升号必落
+    ExtensionRegistry ..&gt; EventTypeSpec : 入册终点
+    DecisionCodes ..&gt; ExtensionRegistry : 新增同纪律
+</pre>
+<h3>图 2-1 账本概念 ER 图</h3><pre class="mermaid">
+erDiagram
+    WRITER ||--o{ EVENT : &quot;appends（每支笔一个分片）&quot;
+    EVENT }o--|| EVENT : &quot;causal_parent_hlc&quot;
+    EVENT }o--o{ CONTENT_OBJECT : &quot;payload refs&quot;
+    BATCH ||--o{ EVENT : &quot;因果归属&quot;
+    UNIT ||--o{ EVENT : &quot;因果归属&quot;
+    EVENT ||--o| TRAILER_ANCHOR : &quot;批次边界锚定&quot;
+    AUDIT_WRITER ||--o{ AUDIT_EVENT : &quot;白名单路径&quot;
+    WRITER ||--|| DOMAIN_TABLE : &quot;角色当前态（投影）&quot;
+</pre>
+<h3>图 2-2 权限模型</h3><pre class="mermaid">
+classDiagram
+    class DomainTable {
+        +String writer
+        +String role
+        +List~Grant~ grant
+    }
+    class Grant {
+        +Domain domain
+        +String letters
+        +List~Path~ scope
+    }
+    class Decision {
+        判定=查段∧查字母
+        +段不存在 deny
+    }
+    class AllDomain {
+        仅用户·跳过字母校验
+    }
+    DomainTable *-- &quot;0..13&quot; Grant
+    PDP ..&gt; DomainTable : 路径A判定
+    PDP ..&gt; OverrideView : 路径前置查
+    AllDomain --|&gt; Grant : 特例
+</pre>
+<h3>图 3-1 L1 substrate 类图</h3><pre class="mermaid">
+classDiagram
+    class EventStore {
+        +append_shard(writer_id, raw_line)
+        +read_shard(writer_id, after_seq)
+        +writer_ids()
+        +torn_tail_bytes(writer_id) int
+    }
+    class ContentStore {
+        +persist_content(content) ContentRef
+        +load(ref) Content
+    }
+    class ViewStore {
+        +persist_view(view) String
+        +load(input_hash) ViewObject
+    }
+    class WriterRegistry {
+        +register(writer_id)
+        +validate_session(writer_id)
+        +_前缀保留命名空间
+    }
+    class WriterSpec {
+        +String writer_id
+        +String shard_path
+        +String permission_domain
+    }
+    class GitPort {
+        &lt;&lt;interface&gt;&gt;
+        +commit(message)
+        +last_trailers() Map
+        +ensure_init()
+    }
+    class CliGitPort {
+        subprocess git 薄封装
+    }
+    class LocalHlc {
+        +advance(now)
+        +observe(parent)
+    }
+    class RegexRedactor {
+        +scan(content) RedactionResult
+    }
+    class SnapshotStore {
+        &lt;&lt;interface·批次 F（R-1 升必须）&gt;&gt;
+        +save(snapshot)
+        +load(writer_id) Snapshot
+    }
+    class FsSnapshotStore {
+        分片快照持久化（派生物·不入账）
+    }
+    GitPort &lt;|.. CliGitPort
+    SnapshotStore &lt;|.. FsSnapshotStore
+    WriterRegistry *-- WriterSpec
+    EventStore --&gt; LocalHlc : hlc 推进
+</pre>
+<h3>图 3-2 L2 versioning 类图</h3><pre class="mermaid">
+classDiagram
+    class EventWriteService {
+        +append(draft, session) Receipt
+        +append_event_audit(type, payload, session)
+        +persist_content(content) ContentRef
+        +persist_view(view) String
+    }
+    class Receipt {
+        +List affected_event_ids
+        +List decisions
+        +bool unit_open
+        +Map cumulative_counts
+        +Object next_commit_hint
+    }
+    class PolicyRejected {
+        +Decision decision
+    }
+    class CommitService {
+        +四臂校验
+        +commit() CommitReceipt
+    }
+    class CommitReceipt {
+        +String commit_hash
+        +int event_seq
+        +UUID event_uuid
+        +int event_count
+        +int total_events
+    }
+    class ReplayService {
+        +只读契约
+        +replay() ReplayResult
+    }
+    class QueryService {
+        +events_excluding_types()
+        +三投影只读门面
+    }
+    class ProjectionLibrary {
+        派生投影库（D7 九视图）
+        +失效标记（视图，writer）
+        +读时惰性重建（自最近快照·D14）
+        +视图物化（input_hash 解引用）
+    }
+    class RetrospectIndex {
+        回溯索引（L2 查询底座）
+        +因果链邻接（上下游遍历）
+        +provenance 句柄→事件集
+        +按 writer/时间/类型投影查询
+    }
+    class AuditSink {
+        &lt;&lt;interface&gt;&gt;
+        +append_event_audit()
+    }
+    class GrantLookup {
+        &lt;&lt;interface&gt;&gt;
+        +__call__(granted_id)
+    }
+    EventWriteService ..&gt; PolicyRejected : deny 时抛出
+    EventWriteService --&gt; AuditSink : 绑定
+    CommitService --&gt; ReplayService : 重放校验
+    CommitService --&gt; GitPort : L1
+    ProjectionLibrary --&gt; ReplayService : 同一底座（不自建第二套读路径）
+    RetrospectIndex --&gt; ProjectionLibrary : 句柄解析
+</pre>
+<h3>图 3-3 L3 context 类图</h3><pre class="mermaid">
+classDiagram
+    class AssembleResult {
+        +ViewObject view
+        +String input_hash
+        +List selected_uuids
+        +int estimated_chars
+    }
+    class ViewBuilder {
+        +build(事件流) ViewObject
+    }
+    class TokenEstimator {
+        +estimate(内容) int
+    }
+    class ViewObject {
+        +List~ContentRef~ refs
+        +String tools_hash
+        +Map model_params
+        +String prompt_hash
+        +String assemble_policy_version
+    }
+    class ReferenceLedger {
+        &lt;&lt;interface&gt;&gt;
+    }
+    class NullLedger
+    ReferenceLedger &lt;|.. NullLedger
+    class Compactor {
+        压缩服务（二次 §4.2 五步契约）
+        双路径=申请批准链/用户主动
+        +probe_questions 基线先于压缩落盘
+        +判卷可重放对比（1004）
+        +切点不拆对·二次压缩逐级回退
+    }
+    ViewBuilder --&gt; ViewObject : 产出
+    ViewBuilder --&gt; TokenEstimator : 预算估算
+    ViewBuilder --&gt; ReferenceLedger : 引用登记
+    Compactor --&gt; ReferenceLedger : 切片触发登记
+</pre>
+<h3>图 3-4 L4 governance 类图</h3><pre class="mermaid">
+classDiagram
+    class PDP {
+        &lt;&lt;interface&gt;&gt;
+        +decide(actor, action, resource, view_ref) Decision
+    }
+    class RuleBasedPDP {
+        -List~_Rule~ rules
+        +fail-closed 默认 deny
+        +加载即校验
+    }
+    class AIClassifierPDP {
+        +_degrade 降级路径
+    }
+    class PEP {
+        +check(event, session) Decision
+        +_check_approval_ref()
+        +_emit_denial() 3001
+        +bind_audit_sink(sink)
+    }
+    class ApprovalStore {
+        +grant_approval(required_id) ApprovalRef
+        +ApprovalRecord 5字段
+    }
+    class warning_engine {
+        +evaluate_truth_table() TruthTableOutcome
+        +row_snapshot()
+    }
+    class DetectorRegistry {
+        &lt;&lt;检测器注册位·初设组件清单&gt;&gt;
+        检测逻辑统一注册
+        DM-05/06/07 欠项挂位（批次 B）
+    }
+    class Router {
+        路由器（输入归属确定性判定）
+        DM-07 欠项挂位（批次 B1）
+    }
+    class GovOrchestrator {
+        治理编排（L4 组件）
+        处置链：注记→警告→熔断→关联冻结
+        治理六词+3013 代落
+    }
+    PDP &lt;|.. RuleBasedPDP : 主判定
+    PDP &lt;|.. AIClassifierPDP : 策略替换位
+    PEP --&gt; PDP : 路径A
+    PEP --&gt; AuditSink : 审计出口
+    PEP --&gt; GrantLookup : approval_ref 校验
+    ApprovalStore --&gt; GrantLookup : 实现
+    DetectorRegistry --&gt; GovOrchestrator : 告警处置链
+</pre>
+<h3>图 3-5 L5 runtime 类图</h3><pre class="mermaid">
+classDiagram
+    class ModelPort {
+        &lt;&lt;interface&gt;&gt;
+        +invoke(input_hash, session) EventDraft
+    }
+    class ApiModelAdapter
+    class HumanModelAdapter
+    class AgentLoop {
+        +run_turn() TurnOutcome
+        +连续拒绝熔断（账本复算·D11）
+    }
+    class ToolDispatcher {
+        +工具调用→EventDraft（落盘归 AgentLoop）
+    }
+    class TurnOutcome {
+        +UUID judgment_uuid
+        +int tool_rounds
+        +List denials
+    }
+    class AgentRuntime {
+        +supervisor + loop 装配
+        +凭据三入口互斥
+    }
+    class DelegateRuntime {
+        委派运行时（初设 L5 组件）
+        +生命周期状态机（图 5-10）
+        +任务书接线（内容经引用到达）
+        +请求输入应答环（4021/4013/4014）
+        +调查线只读无下级
+    }
+    class SessionRuntime {
+        会话管理（初设 L5 组件）
+        +主/子会话拉起与重启
+        +拉起前验证旧进程已死（单写进程）
+        +手动锚点入口（4019）
+    }
+    class langgraph_kernel {
+        +InMemorySaver（全仓唯一 import 点）
+    }
+    ModelPort &lt;|.. ApiModelAdapter
+    ModelPort &lt;|.. HumanModelAdapter
+    AgentLoop --&gt; ModelPort : invoke
+    AgentLoop --&gt; ToolDispatcher : 工具轮
+    AgentLoop --&gt; TurnOutcome : 产出
+    AgentRuntime --&gt; AgentLoop : 装配
+    AgentRuntime --&gt; langgraph_kernel : checkpointer
+    AgentRuntime --&gt; DelegateRuntime : 委派线
+    AgentRuntime --&gt; SessionRuntime : 会话生命周期
+</pre>
+<h3>图 3-6 security 类图</h3><pre class="mermaid">
+classDiagram
+    class EgressProxyClient {
+        +走 SUP 指向的本地代理
+        +EgressDenied
+        +EgressUpstreamError
+    }
+    class EgressSupervisor {
+        +ensure_running() bool
+        +ready_file 原子写
+        +状态机 S8
+    }
+    class EgressProxy {
+        子进程·唯一可触网实体
+        +allowlist fnmatchcase
+        +egress.jsonl 审计
+    }
+    class FileCredentialStore {
+        +credentials.json→api_key
+        +凭据文件在仓库外
+    }
+    class EgressResponse {
+        +int status
+        +body
+    }
+    class SandboxPort {
+        &lt;&lt;欠项挂位·LF-09 批次 E&gt;&gt;
+        沙箱能力位·触发后按新协议定义
+    }
+    EgressProxyClient --&gt; EgressProxy : 本地转发
+    EgressSupervisor --&gt; EgressProxy : 生命周期
+    FileCredentialStore --&gt; EgressProxy : 凭据注入
+</pre>
+<h3>图 3-7 写入管线组件图（W1-W6 全出口）</h3><pre class="mermaid">
+flowchart TB
+    IN[&quot;事件输入&quot;] --&gt; W1{&quot;W1 词位匹配&quot;}
+    W1 --&gt;|&quot;无匹配&quot;| B998[&quot;0998 直落编排分片（无队列）&quot;]
+    W1 --&gt;|&quot;命中&quot;| W2[&quot;W2 策略注入+脱敏&quot;]
+    W2 --&gt;|&quot;构造失败&quot;| REJ1[&quot;拒绝（账侧无痕）&quot;]
+    W2 --&gt; W3{&quot;W3 审计出口&quot;}
+    W3 --&gt;|&quot;未绑定&quot;| FAIL[&quot;整笔失败（不变量 4）&quot;]
+    W3 --&gt; W4[&quot;W4 因果回填+HLC（EventDraft 补齐）&quot;]
+    W4 --&gt; W5{&quot;W5 触发器校验&quot;}
+    W5 --&gt;|&quot;配对/切点/关闭/唯一性失败&quot;| REJ2[&quot;拒绝（先于动作）&quot;]
+    W5 --&gt;|&quot;提交类失败&quot;| C3006[&quot;3006 提交拒绝&quot;]
+    W5 --&gt; W6[&quot;W6 追加+fsync+Receipt&quot;]
+    W6 --&gt;|&quot;崩溃&quot;| TEAR[&quot;撕裂尾→恢复&quot;]
+    W6 --&gt; PROJ[&quot;投影失效标记&quot;]
+</pre>
+<h3>图 3-8 L6 外部接口类图（CLI 人工入口 + 适配层代写）</h3><pre class="mermaid">
+classDiagram
+    class IntegrationCLI {
+        &lt;&lt;L6 外部接口·D5 命令面&gt;&gt;
+        人工语义事件入口（入口≠落账人）
+        命令→词位全映射=二次 §7.2
+        +config（滑轨档位）
+    }
+    class McpGateway {
+        MCP server 继承父 worker allowlist
+    }
+    class ExternalRuntimeAdapter {
+        外部 runtime 适配层代写
+        外部进程对账本零直接写（图 8-2）
+    }
+    IntegrationCLI ..&gt; EventWriteService : 人工事件经 W1 管线
+    ExternalRuntimeAdapter ..&gt; EventWriteService : EventDraft 代写
+    McpGateway ..&gt; EgressProxyClient : 外呼继承 allowlist
+</pre>
+<h3>图 4-1 PEP 判定责任链（顺序即语义·D17）↔ 二次设计 §5.1</h3><pre class="mermaid">
+flowchart TB
+    IN[&quot;事件 + SessionContext&quot;] --&gt; C1{&quot;① writer 注册校验&quot;}
+    C1 --&gt;|&quot;不符&quot;| D1[&quot;deny：writer-mismatch&quot;]
+    C1 --&gt; C2{&quot;② approval_ref 前置&quot;}
+    C2 --&gt;|&quot;带 ref 无效/已消费&quot;| D2[&quot;deny：invalid-approval-ref&quot;]
+    C2 --&gt;|&quot;带 ref 有效未消费&quot;| A1[&quot;allow（decision_source=human）&quot;]
+    C2 --&gt;|&quot;无 ref&quot;| C4{&quot;③ 覆盖投影命中?&quot;}
+    C4 --&gt;|&quot;是&quot;| A2[&quot;消费放行（单次·登记删除）&quot;]
+    C4 --&gt;|&quot;否&quot;| C5[&quot;④⑤ PDP：域表判定→策略族&quot;]
+    C5 --&gt;|&quot;allow&quot;| OK[&quot;allow&quot;]
+    C5 --&gt;|&quot;approval_required&quot;| W[&quot;3002 → 3003 / 3013&quot;]
+    C5 --&gt;|&quot;deny&quot;| D3[&quot;deny：no-such-domain（降级 fail-closed·图 4-2）&quot;]
+</pre>
+<h3>图 4-2 PDP 策略族（UML 类图·D15）↔ 二次设计 §5.1</h3><pre class="mermaid">
+classDiagram
+    class PDP {
+        &lt;&lt;interface&gt;&gt;
+        +decide(actor, action, resource, view_ref) Decision
+    }
+    class RuleBasedPDP {
+        -policies: permissions.json
+        +fail-closed 默认 deny
+        +加载即校验（先登记后使用）
+    }
+    class AIClassifierPDP {
+        +_degrade 降级路径
+    }
+    class TimeoutFallback {
+        +pdp-timeout-fallback
+        +绝不默认 allow
+    }
+    PDP &lt;|.. RuleBasedPDP : 主判定
+    PDP &lt;|.. AIClassifierPDP : 策略替换位
+    AIClassifierPDP ..&gt; TimeoutFallback : 超时回退（RuleBased 本地表无超时）
+</pre>
+<h3>图 5-1 审批流（S1+3013/revoked）↔ 二次设计 §5.2</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; required: 3002 落账
+    required --&gt; granted: 3003 批准
+    required --&gt; denied: 3013 用户否决
+    required --&gt; expired: TTL 过期（不暂停）
+    granted --&gt; consumed: approval_ref 消费
+    granted --&gt; revoked: 2005 作废（消费前）
+    denied --&gt; [*]
+    expired --&gt; [*]: 重新申请=新 3002
+</pre>
+<h3>图 5-2 call_id 配对（S2）↔ 二次设计 §3.2</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; open: 4008（call_id=自身 uuid_v7）
+    open --&gt; closed: 4009 回填同值
+    open --&gt; orphan: 恢复扫描无 4009
+    orphan --&gt; closed: 合成失败结果（synthetic）
+</pre>
+<h3>图 5-3 治理单元与批次（S3/S4+唯一性）↔ 二次设计 §3.2</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; open: 4003/4005（唯一性校验·禁嵌套）
+    open --&gt; closed: 4004/4006（三查通过）
+    open --&gt; rejected: 重开同 id（拒绝）
+    closed --&gt; [*]
+</pre>
+<h3>图 5-4 会话恢复（S5）↔ 二次设计 §2.4</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; scanning: 打开分片
+    scanning --&gt; torn: 末行解析失败
+    torn --&gt; truncated: 截断（4007）
+    truncated --&gt; synthesized: 悬空 call 补 4009
+    scanning --&gt; ok: 无撕裂
+    ok --&gt; [*]
+</pre>
+<h3>图 5-5 commit 锚点推进（S6）↔ 二次设计 §2.5</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; no_anchor
+    no_anchor --&gt; anchored: 首次机械提交（trailer）
+    anchored --&gt; advanced: 下次提交（Event-Seq/Uuid 推进）
+    anchored --&gt; rejected: 四臂任一失败（3006）
+    rejected --&gt; anchored: 修复重试
+</pre>
+<h3>图 5-6 AgentLoop 回合（S7+D11 熔断）↔ 二次设计 §6.1</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; IDLE
+    IDLE --&gt; ASSEMBLING: 调度允许（挂起则拒）
+    ASSEMBLING --&gt; CALLING: 0002 落账
+    CALLING --&gt; DISPATCHING: 0003 含工具调用
+    CALLING --&gt; [*]: 0003/0004/0005 终态
+    DISPATCHING --&gt; EXECUTING: allow（4008 发出）
+    DISPATCHING --&gt; WAITING_APPROVAL: approval_required（3002）
+    DISPATCHING --&gt; IDLE: deny（3001+拒答回填）
+    WAITING_APPROVAL --&gt; EXECUTING: 3003 批准
+    WAITING_APPROVAL --&gt; IDLE: 3013 拒绝/TTL 过期
+    EXECUTING --&gt; BACKFILL: 4009 回填（≤8 轮）
+    BACKFILL --&gt; IDLE
+    note right of IDLE: 连续 3001 ≥5 → 熔断（账本派生 D11）
+</pre>
+<h3>图 5-7 EgressSupervisor（S8）↔ 二次设计 §7.1</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; stopped
+    stopped --&gt; starting: ensure_running
+    starting --&gt; running: ready_file{port,pid}
+    starting --&gt; stopped: 超时/提前退出=RuntimeError
+    running --&gt; died: 子进程崩溃
+    died --&gt; starting: 重启（4001 调用侧落账）
+</pre>
+<h3>图 5-8 重放 finding 裁决（S9 半程）↔ 二次设计 §3.4</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; finding: ReplayService 产出（四类）
+    finding --&gt; pending: record_replay_findings
+    pending --&gt; resolved: 人工裁决+审批流回填
+    note right of pending: id_conflict 回填路径批次 A/B 补齐
+</pre>
+<h3>图 5-9 凭据生命周期（S10）↔ 二次设计 §7.1</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; provisioned: 三入口恰传其一
+    provisioned --&gt; loaded: 代理启动注入
+    loaded --&gt; deleted: close()（临时文件删除）
+</pre>
+<h3>图 5-10 委派生命周期（实现化·边带落账人）↔ 二次设计 §6.2</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; 起草: 4010（中介）
+    起草 --&gt; 生效: 4015 接受+4012（worker）
+    起草 --&gt; 拒绝: 4015 拒绝（worker）
+    拒绝 --&gt; 起草: 改稿重发（中介）
+    生效 --&gt; 暂停: 4016（中介·批准字段）
+    暂停 --&gt; 生效: 4017（中介）
+    生效 --&gt; 生效: 4018 介入 / 4013 修订 / 2008 注记级
+    生效 --&gt; 生效: 2008 达熔断阈值（2008+3009 编排→挂起→2007→孤儿）
+    生效 --&gt; 等待输入: 4021（worker）
+    等待输入 --&gt; 生效: 4013 作答（中介）
+    等待输入 --&gt; 撤回: 4014 拒答（中介）
+    生效 --&gt; 撤回: 4014（中介）
+    生效 --&gt; 汇报: 4011（worker·终态一次）
+    汇报 --&gt; 完成: 合并+批次提交+3012（编排）
+    生效 --&gt; 孤儿: 2007（中介·死/挂起∧无汇报）
+    孤儿 --&gt; 生效: 重委派（用户裁决·新 4010）
+    孤儿 --&gt; [*]: 4014 废弃（重启后中介）
+</pre>
+<h3>图 5-11 角色梯度状态机（3007-3010+保留集）↔ 评审 §6.1</h3><pre class="mermaid">
+stateDiagram-v2
+    [*] --&gt; 普通AI: 默认入口·git:Gw
+    普通AI --&gt; 中介AI: 3007 晋升（追加 delegate/view·git Gw→G(batch)）
+    中介AI --&gt; 普通AI: 3008 降职（逆操作）
+    中介AI --&gt; 冻结挂起: 3009（保留集 r,m·编排停止调度）
+    冻结挂起 --&gt; 中介AI: 3010 解冻（快照回填·批准引用）
+    冻结挂起 --&gt; 普通AI: 解冻+降职组合
+</pre>
+<h3>图 6-1 空对象接线条件图 ↔ 初设 §0.3/§7</h3><pre class="mermaid">
+flowchart LR
+    subgraph NULL[&quot;空对象态（触发前不注册）&quot;]
+        NL[&quot;NullLedger（压缩切片前）&quot;]
+        NA[&quot;NullApprovalStore（TTL 触发前）&quot;]
+        NS[&quot;NullSandbox（LF-09 触发前）&quot;]
+    end
+    subgraph REAL[&quot;触发态&quot;]
+        RL[&quot;ReferenceLedger（压缩切片触发）&quot;]
+        AS[&quot;ApprovalStore（批次 B 接真实现）&quot;]
+        SB[&quot;SandboxPort 实装（LF-09 批次 E）&quot;]
+    end
+    NL -.-&gt;|&quot;触发：压缩切片&quot;| RL
+    NA -.-&gt;|&quot;触发：审批 TTL&quot;| AS
+    NS -.-&gt;|&quot;触发：沙箱&quot;| SB
+</pre>
+<h3>图 7-1 信号-视图映射 ↔ 二次设计 §8.1</h3><pre class="mermaid">
+flowchart LR
+    subgraph SRC[&quot;信号来源（§3.3 视图 + 运行态/审计流）&quot;]
+        EV[&quot;evt-seq&quot;]
+        AP[&quot;approval&quot;]
+        TT[&quot;truth-table&quot;]
+        OV[&quot;override&quot;]
+        DG[&quot;delegation&quot;]
+        OC[&quot;obs-counter&quot;]
+        EJ[&quot;egress.jsonl（独立审计流）&quot;]
+        RC[&quot;对账任务输出&quot;]
+    end
+    subgraph SIGP[&quot;信号投影器（L7·按层信号族）&quot;]
+        SL0[&quot;L0 词表计数·0998 观测/升号告警&quot;]
+        SL1[&quot;L1 分片大小·链校验状态·快照水位†&quot;]
+        SL2[&quot;L2 写入速率·W5 拒绝率·重放耗时·滞后水位&quot;]
+        SL3[&quot;L3 上下文用量·压缩队列·判卷分数趋势&quot;]
+        SL4[&quot;L4 审批队列·拒绝率·检测器告警·判定分布&quot;]
+        SL5[&quot;L5 回合状态·子代理并发·预算消耗&quot;]
+        SL6[&quot;L6 外呼记录·allowlist 命中/拒绝†&quot;]
+        SL7[&quot;L7 对账尺结果·文档奇偶状态&quot;]
+    end
+    OC --&gt; SL0
+    EV --&gt; SL1
+    EV --&gt; SL2
+    EV --&gt;|&quot;1001-1005 过滤&quot;| SL3
+    AP --&gt; SL4
+    TT --&gt; SL4
+    OV --&gt; SL4
+    DG --&gt; SL5
+    EV --&gt; SL5
+    EJ --&gt; SL6
+    RC --&gt; SL7
+    SIGP --&gt; CP[&quot;用户控制面（L6）&quot;]
+</pre>
+<h3>图 7-2 投递语义【D16】↔ 二次设计 §8.1</h3><pre class="mermaid">
+flowchart TB
+    PROJ[&quot;投影更新&quot;] --&gt;|&quot;阶段 0：拉取式&quot;| CP[&quot;控制面按需查询&quot;]
+    PROJ -.-&gt;|&quot;触发型：推送/订阅&quot;| PUSH[&quot;信号推送（触发=实时性需求实证）&quot;]
+</pre>
+<h3>图 8-1 安全域与代理管线 ↔ 二次设计 §7.1</h3><pre class="mermaid">
+flowchart TB
+    subgraph TCB[&quot;TCB 可信域&quot;]
+        ORCH[&quot;编排主进程（orchestrator writer）&quot;]
+        PROXY[&quot;模型代理子进程（唯一可触网实体）&quot;]
+        CRED[&quot;凭据库（仓库外文件）&quot;]
+    end
+    subgraph U[&quot;不可信域&quot;]
+        S1[&quot;普通AI 会话进程&quot;]
+        S2[&quot;中介AI 会话进程&quot;]
+        S3[&quot;worker×n 会话进程（worktree 隔离）&quot;]
+        S4[&quot;调查子AI 会话进程&quot;]
+        MCP[&quot;MCP servers（LF-09：外呼不受管控）&quot;]
+    end
+    S1 --&gt;|&quot;模型调用（经代理）&quot;| PROXY
+    S2 --&gt; PROXY
+    S3 --&gt; PROXY
+    S4 --&gt; PROXY
+    S1 --&gt;|&quot;事件写入经 EWS&quot;| ORCH
+    S2 --&gt; ORCH
+    S3 --&gt; ORCH
+    S4 --&gt; ORCH
+    PROXY --&gt;|&quot;egress.jsonl 审计&quot;| NET[&quot;网络&quot;]
+    MCP -.-&gt; NET
+    ORCH --&gt;|&quot;0998/治理代落&quot;| LG[&quot;账本树 events/_audit&quot;]
+</pre>
+<h3>图 8-2 防腐层翻译边界 ↔ 二次设计 §7.3</h3><pre class="mermaid">
+flowchart LR
+    EXT[&quot;外部 runtime 事件&quot;] --&gt; ADAPT[&quot;适配层（翻译：外部形态→协议 EventDraft）&quot;]
+    ADAPT --&gt; EWS[&quot;EWS（W1 起同一管线）&quot;]
+    MR[&quot;模型响应&quot;] --&gt; MP[&quot;ModelPort（翻译：响应→GeneratedEvent Draft）&quot;]
+    MP --&gt; EWS
+</pre>
+<h3>图 9-1 快照结构与校验 ↔ 二次设计 §2.3</h3><pre class="mermaid">
+flowchart LR
+    GEN[&quot;重放构建器（originator）&quot;] --&gt;|&quot;每 N=1000 事件/批次边界&quot;| SNAP[&quot;Memento：&lt;br/&gt;writer_id, seq, hash(链头), state_json, created_at&quot;]
+    SNAP --&gt; CHK{&quot;恢复校验：seq≤末 ∧ hash=链头&quot;}
+    CHK --&gt;|&quot;通过&quot;| RES[&quot;自快照增量重放&quot;]
+    CHK --&gt;|&quot;不符&quot;| DROP[&quot;4002 丢弃纯重放&quot;]
+</pre>
+<h3>图 10-1 包依赖红线 ↔ 二次设计 §2.1/D10（旧蓝图 §2 为实测出处，仅参考）</h3><pre class="mermaid">
+flowchart TB
+    BOOT[&quot;bootstrap.py + main.py&quot;] --&gt; L0[&quot;protocol L0&quot;]
+    BOOT --&gt; L1[&quot;substrate L1&quot;]
+    BOOT --&gt; L2[&quot;versioning L2&quot;]
+    BOOT --&gt; L3[&quot;context L3&quot;]
+    BOOT --&gt; L4[&quot;governance L4&quot;]
+    BOOT --&gt; L5[&quot;runtime L5&quot;]
+    BOOT --&gt; L6[&quot;integration L6&quot;]
+    BOOT --&gt; SEC[&quot;security 横切&quot;]
+    L1 --&gt; L0
+    L2 --&gt; L0
+    L2 --&gt; L1
+    L3 --&gt; L0
+    L3 --&gt; L1
+    L3 --&gt; L2
+    L4 --&gt; L0
+    L4 --&gt; L1
+    L4 --&gt; L2
+    L5 --&gt; L0
+    L5 --&gt; L2
+    L5 --&gt; L3
+    L5 --&gt; L4
+    L5 --&gt; SEC
+    L6 --&gt; L5
+    L6 -.-&gt;|&quot;L0 纯类型直连（注释边）&quot;| L0
+    SEC --&gt; L0
+</pre>
+<h3>图 10-2 运行时拓扑与安全域 ↔ 二次设计 §7.1</h3><pre class="mermaid">
+flowchart TB
+    subgraph TCB[&quot;TCB 可信域&quot;]
+        ORCH[&quot;编排主进程（orchestrator writer）&quot;]
+        PROXY[&quot;模型代理子进程（唯一可触网实体）&quot;]
+        CRED[&quot;凭据库（仓库外文件）&quot;]
+    end
+    subgraph U[&quot;不可信域&quot;]
+        S1[&quot;普通AI 会话进程&quot;]
+        S2[&quot;中介AI 会话进程&quot;]
+        S3[&quot;worker×n 会话进程（worktree 隔离）&quot;]
+        S4[&quot;调查子AI 会话进程&quot;]
+        MCP[&quot;MCP servers（LF-09：外呼不受管控）&quot;]
+    end
+    S1 --&gt;|&quot;模型调用（经代理）&quot;| PROXY
+    S2 --&gt; PROXY
+    S3 --&gt; PROXY
+    S4 --&gt; PROXY
+    S1 --&gt;|&quot;事件写入经 EWS&quot;| ORCH
+    S2 --&gt; ORCH
+    S3 --&gt; ORCH
+    S4 --&gt; ORCH
+    PROXY --&gt;|&quot;egress.jsonl 审计&quot;| NET[&quot;网络&quot;]
+    MCP -.-&gt; NET
+    ORCH --&gt;|&quot;0998/治理代落&quot;| LG[&quot;账本树 events/_audit&quot;]
+</pre>
+<h3>图 10-3 T3 双树提交时序（阶段 1 机械+阶段 2 申请线）↔ 二次设计 §2.5</h3><pre class="mermaid">
+sequenceDiagram
+    participant M as 中介AI
+    participant O as 编排
+    participant U as 用户
+    participant C as CommitService
+    participant LG as 账本树 git（harness 自有）
+    participant PJ as 项目树 git（用户仓库）
+    M-&gt;&gt;LG: 4006 批次关闭（关闭校验过）
+    O-&gt;&gt;C: 阶段 1 账本树机械提交（四臂校验·无审批）
+    C-&gt;&gt;LG: commit+trailer 三键（events/objects/views）
+    Note over M,PJ: 阶段 2 项目树工作产物提交（申请线）
+    M-&gt;&gt;O: 3002 申请（合并范围+batch 引用）
+    U-&gt;&gt;O: 3003 批准（或 3013 拒绝）
+    O-&gt;&gt;C: 项目校验（治理 findings 三项+合并校验）
+    C-&gt;&gt;PJ: commit（harness-batch 引用键）；失败→3006
+    Note over M,PJ: 普通 AI w 直写=不经申请，直接项目校验后提交（R-3）
+    Note over LG,PJ: 中间崩溃=内容已耐久（objects）、物化随批次状态恢复
+</pre>
+<h3>图 11-1 T1 一个回合（三出口+覆盖分支）↔ 二次设计 §9.1</h3><pre class="mermaid">
+sequenceDiagram
+    participant O as 编排
+    participant A as AgentLoop（L5）
+    participant P as PEP（L4）
+    participant M as 模型代理（L6）
+    participant E as EWS（L2）
+    O-&gt;&gt;A: 调度回合（未挂起）
+    A-&gt;&gt;E: 0002 装配选择落账
+    A-&gt;&gt;M: 模型调用（经代理）
+    M--&gt;&gt;A: 响应（0003 / 0004 / 0005 三出口）
+    alt 输出含工具调用
+        A-&gt;&gt;E: 4008 落账
+        A-&gt;&gt;P: 判定（责任链）
+        alt allow
+            P--&gt;&gt;A: allow（或覆盖消费放行）
+            A-&gt;&gt;E: 执行+4009 回填
+        else approval_required
+            P-&gt;&gt;E: 3002 落账（中断等待 3003/3013）
+        else deny
+            P-&gt;&gt;E: 3001 落账（拒绝先于动作）
+            A-&gt;&gt;A: 拒答回填（连续 3001 计数+1）
+        end
+    end
+    A-&gt;&gt;A: 结果进下轮装配（≤8 轮）
+</pre>
+<h3>图 11-2 T2 委派全生命周期 ↔ 二次设计 §9.2</h3><pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant M as 中介AI
+    participant W as 子AI
+    participant O as 编排
+    participant L as 分片账本
+    U-&gt;&gt;M: 指令（对话流/0002）
+    M-&gt;&gt;L: 0003 起草任务书 → 4010 委派（任务书入对象库）
+    W-&gt;&gt;L: 4015 接受 → 4012 首视图固化
+    W-&gt;&gt;W: 回合循环（工具调用过 PEP）
+    W-&gt;&gt;L: 4021 请求输入（缺输入时）
+    M-&gt;&gt;L: 4013 作答（修订带输入）
+    W-&gt;&gt;L: 4011 终态汇报（因果回指 4010）
+    M-&gt;&gt;L: 合并 → 4006 批次关闭 → 提交申请（§10 图 10-3）
+    O-&gt;&gt;L: 3012 收回（完成终态到点）
+    Note over W,L: worker 崩溃→2007 孤儿→用户裁决（重委派/4014 收口）
+</pre>
+<h3>图 11-3 T4 冻结挂起解冻 ↔ 二次设计 §9.4</h3><pre class="mermaid">
+sequenceDiagram
+    participant D as 检测器/熔断
+    participant O as 编排
+    participant L as _audit 分片
+    participant W as 被冻结 writer
+    participant U as 用户
+    D-&gt;&gt;O: 2004 阻断证实 / 拒绝熔断（连续 3001≥5）
+    O-&gt;&gt;L: 3009 冻结（grant 快照入 payload）
+    O-&gt;&gt;W: 调度挂起（残留请求=writer-suspended 拒）
+    U-&gt;&gt;O: 2005 覆盖 / 4018 排队
+    U-&gt;&gt;O: 解冻申请获批（3003）
+    O-&gt;&gt;L: 3010 解冻（快照回填）
+    O-&gt;&gt;W: 调度恢复 → 排队 4018 进装配
+</pre>
+<h3>图 11-4 T5 崩溃恢复 ↔ 二次设计 §9.5</h3><pre class="mermaid">
+sequenceDiagram
+    participant P as 进程（重启）
+    participant S as 分片存储
+    participant E as EWS
+    P-&gt;&gt;S: 打开分片扫描
+    S--&gt;&gt;P: 末行解析失败（撕裂）
+    P-&gt;&gt;S: 截断至最后完整行
+    P-&gt;&gt;E: 4007 落账
+    P-&gt;&gt;S: 悬空 call 扫描
+    P-&gt;&gt;E: 补合成失败结果（4009 synthetic）
+    Note over P,E: 中段损坏=对账尺 FAIL→fail-stop→快照+重放重建
+</pre>
+<h3>图 11-5 T6 覆盖与作废（2005 单次裁定）↔ 二次设计 §9.6</h3><pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant O as 编排
+    participant V as override 视图
+    participant P as PEP
+    U-&gt;&gt;O: override 判定引用（CLI）
+    O-&gt;&gt;V: 2005 登记（单次）
+    P-&gt;&gt;V: 重提交前查询
+    V--&gt;&gt;P: 命中 → 消费放行（登记删除）
+    U-&gt;&gt;O: override 引用 3003（已批未消费反悔）
+    O-&gt;&gt;V: approval 视图标记 revoked
+    P-&gt;&gt;V: 该 ref 重提交
+    V--&gt;&gt;P: invalid-approval-ref deny（fail-closed）
+</pre>
+<script src="../../架构设计/vendor/mermaid.min.js"></script>
+<script>const n=document.querySelectorAll('pre.mermaid').length;
+window.__report={total:n,ok:0,fail:[]};
+mermaid.initialize({startOnLoad:false,securityLevel:'loose'});
+mermaid.run({querySelector:'pre.mermaid'}).then(()=>{
+  document.querySelectorAll('pre.mermaid').forEach((el,i)=>{
+    if(el.querySelector('svg'))window.__report.ok++;
+    else window.__report.fail.push(i+1);
+  });
+  document.title='DONE ok='+window.__report.ok+'/'+window.__report.total;
+}).catch(e=>{window.__report.err=String(e);document.title='RUN-ERR';});
+</script></body></html>

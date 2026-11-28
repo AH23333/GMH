@@ -150,7 +150,7 @@ class TestApiModelAdapter:
         adapter = make_api_adapter(app, _FakeClient())
         draft = adapter.invoke(input_hash, session)
         assert isinstance(draft, EventDraft)
-        assert draft.event_type == "intermediary_judgment"
+        assert draft.event_type == "generated_output"
         assert draft.input_hash == input_hash
         assert draft.model == MODEL_NAME
         assert draft.prompt_version == PROMPT_VERSION
@@ -182,7 +182,7 @@ class TestApiModelAdapter:
         adapter = make_api_adapter(app, _FakeClient())
         draft = adapter.invoke(input_hash, session)
         app.ews.append_event_checked(draft, session)
-        events = app.query.events_of_type("intermediary_judgment")
+        events = app.query.events_of_type("generated_output")
         assert len(events) == 1
         event = events[0]
         assert event.output_kind == "text"
@@ -235,7 +235,7 @@ class TestHumanModelAdapter:
         draft = self.make_human(app).invoke(input_hash, session)
         assert draft.model == "human"
         assert draft.prompt_version == "manual"
-        assert draft.event_type == "intermediary_judgment"
+        assert draft.event_type == "generated_output"
         assert draft.input_hash == input_hash
 
     def test_human_content_in_object_store(self, tmp_path: Path) -> None:
@@ -248,7 +248,7 @@ class TestHumanModelAdapter:
         app, input_hash, session = make_view(tmp_path)
         draft = self.make_human(app).invoke(input_hash, session)
         app.ews.append_event_checked(draft, session)
-        assert len(app.query.events_of_type("intermediary_judgment")) == 1
+        assert len(app.query.events_of_type("generated_output")) == 1
 
 
 class TestConstants:

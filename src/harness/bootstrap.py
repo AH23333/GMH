@@ -373,7 +373,8 @@ def grant_approval(
       ApprovalRef(required_id=3002 uuid, granted_id=3003 uuid)——调用方
       重建原 EventDraft（同 uuid，3002 载荷已记 event_uuid_v7）带该 ref
       走 checked 重提交；
-    - approved=False：落 3001 `pep_denied`（reason_code="approval-rejected"），
+    - approved=False：落 **3013 `approval_denied`**（编排代落 → orchestrator 分片，
+      A6 迁移：否决不再以 reason_code 落 3001——旧形 approval-rejected 已废弃），
       返回 None；
     - fail-closed：required_uuid 必须是事件流中真实存在的 3002 事件，
       否则 ValueError（伪造/漂移的批准请求不落任何事件）。
@@ -399,12 +400,11 @@ def grant_approval(
             granted_id=receipt.affected_event_ids[0],
         )
     app.ews.append_event_audit(
-        "pep_denied",
+        "approval_denied",
         {
             "approval_required_uuid": required_uuid,
             "session_id": session.session_id,
             "actor": session.writer_id,
-            "reason_code": "approval-rejected",
             "decision_source": "human",
         },
         session,

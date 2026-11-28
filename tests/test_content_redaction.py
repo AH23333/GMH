@@ -200,7 +200,7 @@ class _StubModelPort:
         self.calls += 1
         ref = self._ews.persist_content(text.encode("utf-8"), "text", session)  # type: ignore[attr-defined]
         return EventDraft(
-            event_type="intermediary_judgment",
+            event_type="generated_output",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",

@@ -2,8 +2,8 @@
 
 全真实组件集成（真 PEP+PDP+EWS+Store），覆盖审批三段轨迹：
 - approval_required：PEP 当刻落 3002（payload 记原 draft uuid）+ PolicyRejected；
-- grant_approval：批准落 3003 返回 ApprovalRef；否决落 3001
-  （reason_code="approval-rejected"）；
+- grant_approval：批准落 3003 返回 ApprovalRef；否决落 3013（A6 迁移，
+  编排代落 → orchestrator 分片）；
 - 带 ApprovalRef 重提交原操作（同 uuid）→ PEP grant_lookup 放行
   （decision_source="human"）；
 - D3 缺口：grant 后未重提交 → detect_approval_gaps 检出
@@ -26,14 +26,15 @@ from harness.bootstrap import (
 )
 from harness.governance.pep import PEP
 from harness.main import main
-from harness.protocol.decision import AUDIT_WRITER_ID
+from harness.protocol.decision import AUDIT_WRITER_ID, SYSTEM_WRITER_ID
 from harness.protocol.refs import ApprovalRef
 from harness.versioning.event_write_service import PolicyRejected
 
 
 def audit_events(app) -> list:
-    """审计分片事件（LF-02：审计落专属 `_audit` 分片，不随会话）。"""
-    return list(app.event_store.read_shard(AUDIT_WRITER_ID))
+    """A7：3001-3003 actor 自落（会话 writer 分片）——本文件断言的审批弧事件
+    （pep_denied/approval_required/approval_granted）全在此；治理/审计词（3004-3013）仍落 _audit。"""
+    return list(app.event_store.read_shard(app.writer_id))
 
 
 def make_approval_repo(tmp_path: Path) -> Path:
@@ -125,15 +126,14 @@ class TestApprovalArc:
         assert detect_approval_gaps(app) == ()
 
     def test_reject_branch(self, tmp_path: Path) -> None:
-        """否决臂：grant_approval(approved=False) → 3001 approval-rejected。"""
+        """否决臂（A6）：grant_approval(approved=False) → 3013 approval_denied（编排代落）。"""
         repo = make_approval_repo(tmp_path)
         app = bootstrap(repo)
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000000a003")
         assert grant_approval(app, session, required.uuid_v7, approved=False) is None
-        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
-        assert len(denied) == 1
-        assert denied[0].payload["reason_code"] == "approval-rejected"
+        denied = list(app.event_store.read_shard(AUDIT_WRITER_ID))
+        assert [e.event_type for e in denied] == ["approval_denied"]  # A7：3013∈3004-3013→_audit
         assert denied[0].payload["decision_source"] == "human"
         assert denied[0].payload["approval_required_uuid"] == required.uuid_v7
 
@@ -294,9 +294,8 @@ class TestApproveCli:
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000001002")
         assert main(["approve", "--reject", required.uuid_v7, str(repo)]) == 0
-        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
-        assert len(denied) == 1
-        assert denied[0].payload["reason_code"] == "approval-rejected"
+        denied = list(app.event_store.read_shard(AUDIT_WRITER_ID))
+        assert [e.event_type for e in denied] == ["approval_denied"]  # A6/A7：3013→_audit
 
     def test_approve_forged_uuid_exit_2(self, tmp_path: Path) -> None:
         repo = make_approval_repo(tmp_path)

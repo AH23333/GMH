@@ -1,103 +1,159 @@
-"""事件类型注册表（L0 唯一真源，蓝图 §6 草案）。
+"""事件类型注册表（L0 唯一真源运行时载体）——54 词，锚定评审 §3.1（含"类"列，R-6）。
 
-号段：0xxx 路由 / 1xxx 压缩 / 2xxx 警告与阻断 / 3xxx 审计 / 4xxx 运行时 / 9xxx 用户自定义。
-封闭词表纪律（R1）：新 event_type 先登记再使用；文档只登记名字，语义细节以本表为准。
+机读真源=评审事件表.sidecar.json（D24，tools/export_sidecar.py 导出）；
+本表为运行时载体（字面量内嵌，L0 零 IO），test_registry_parity 证人双向对账：
+本表 ↔ 侧车逐词一致（改动方向恒为"协议先行、载体随动"，AF-08 运行时侧执行）。
+
+号段（评审 §3 事件图，6+5+8+14+21=54）：0xxx 路由·装配·生成 / 1xxx 压缩 /
+2xxx 警告·阻断 / 3xxx 审计 / 4xxx 运行时·委派·生命周期。
+wire 形态：event_type=词位编号四位补零串（"0001"；二次 §1.1，施工偏移台账-02）；
+英文名为解析期 alias（历史事件兼容）。0003 规范名 generated_output（评审裁定泛化，
+旧名 intermediary_judgment 为 alias——批次 A 随动）。
+封闭词表纪律（AF-08）：新 event_type 先登记再使用；0998 兜底收录→升号链（§3.1.1）。
 """
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
 
 type EventKind = Literal["deterministic", "generated"]
+type RoleMark = Literal["●", "○", "—", ""]
+
+#: 归属矩阵五角色（键=侧车/评审 §3.1 列序：普通/中介/子AI/调查/编排）
+ROLES: tuple[str, ...] = ("common", "intermediary", "sub", "investigator", "orchestrator")
 
 
 @dataclass(frozen=True)
 class EventTypeSpec:
+    """单词条：编号（int+wire 串）/中英文名/类/归属矩阵行/落账域（明文处登记）。"""
+
     code: int
-    name: str
+    code_str: str
+    en: str
+    zh: str
     kind: EventKind
-    description: str
+    attribution: dict[str, str]
+    audit_domain: str | None = None
 
 
 _SPECS: tuple[EventTypeSpec, ...] = (
-    EventTypeSpec(1, "route_decision", "deterministic", "常规路由"),
-    EventTypeSpec(2, "assemble_select", "deterministic", "装配选择落盘（P1 的载体）"),
-    EventTypeSpec(
-        3, "intermediary_judgment", "generated",
-        "中介对汇报的处理判断（生成型）；payload 带 suspect: 0|1，每份汇报必落一条（v5.4.3）",
-    ),
-    EventTypeSpec(1001, "compression_requested", "deterministic", "压缩申请"),
-    EventTypeSpec(1002, "compression_summary", "generated", "压缩摘要"),
-    EventTypeSpec(1003, "probe_questions", "generated", "G4 基线题组（R4/B8）"),
-    EventTypeSpec(
-        2001, "warning_unverified", "deterministic",
-        "警告态；payload 带真值表行快照（v5.4.3）",
-    ),
-    EventTypeSpec(
-        2002, "warning_dissent", "deterministic",
-        "警告态；payload 带真值表行快照（v5.4.3）",
-    ),
-    EventTypeSpec(2003, "dissent_observed", "deterministic", "非零观测计数（R8）"),
-    EventTypeSpec(
-        2004, "blocking_triggered", "deterministic",
-        "阻断；payload 带真值表行快照（v5.4.3）",
-    ),
-    EventTypeSpec(2005, "user_override", "deterministic", "用户覆盖"),
-    EventTypeSpec(
-        2006, "warning_orphan_result", "deterministic",
-        "孤儿工具 result 警告态（P19 落位）",
-    ),
-    EventTypeSpec(3001, "pep_denied", "deterministic", "审计：PEP 拒绝"),
-    EventTypeSpec(
-        3002, "approval_required", "deterministic",
-        "审计：待批（当刻立即落，v5.1.1 补）",
-    ),
-    EventTypeSpec(3003, "approval_granted", "deterministic", "审计：批准"),
-    EventTypeSpec(3004, "duplicate_detected", "deterministic", "审计：同 uuid 同内容安全去重"),
-    EventTypeSpec(3005, "id_conflict", "deterministic", "审计：同 uuid 不同内容，进人工裁决队列"),
-    EventTypeSpec(3006, "commit_rejected", "deterministic", "审计：建议 commit 未过确定性校验"),
-    EventTypeSpec(4001, "egress_restarted", "deterministic", "运行时：代理重启（R2）"),
-    EventTypeSpec(4002, "snapshot_discarded", "deterministic", "运行时：快照丢弃"),
-    EventTypeSpec(
-        4003, "unit_opened", "deterministic",
-        "生命周期：治理单元开启（P15；payload 可带 budget_tokens，v5.4.2）",
-    ),
-    EventTypeSpec(4004, "unit_closed", "deterministic", "生命周期：治理单元关闭（P15）"),
-    EventTypeSpec(
-        4005, "batch_started", "deterministic",
-        "生命周期：批次开始（payload 可带 budget_tokens，v5.4.2）",
-    ),
-    EventTypeSpec(4006, "batch_closed", "deterministic", "生命周期：批次结束"),
-    EventTypeSpec(4007, "torn_tail_recovered", "deterministic", "崩溃恢复：撕裂尾（走 checked）"),
-    EventTypeSpec(
-        4008, "tool_call", "generated",
-        "模型工具调用；output_kind=tool_call；call_id＝本事件 uuid_v7（v5.4，不引入新 ID 发生器）",
-    ),
-    EventTypeSpec(
-        4009, "tool_result", "deterministic",
-        "工具执行结果；call_id 回填同值；结果内容进对象存储、事件行以 output_hash 引用；"
-        "孤儿 result → 2006",
-    ),
-    EventTypeSpec(
-        4010, "handoff", "deterministic",
-        "委派接线（P20 锚点）：触发 call_id + worker writer_id + 委派视图 input_hash，"
-        "由 SubagentRuntime 写入",
-    ),
-    EventTypeSpec(
-        4011, "worker_report", "generated",
-        "子 AI 汇报；causal_parent_hlc 携带来源事件，接收方先 observe 再处理；"
-        "payload 可带 claims_issue / evidence_verdict——报告者/调查自标（v5.4.3）",
-    ),
+    EventTypeSpec(code=1, code_str="0001", en="route_decision", zh="路由决策", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=2, code_str="0002", en="assemble_select", zh="装配选择落账", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=3, code_str="0003", en="generated_output", zh="生成型输出", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=4, code_str="0004", en="model_call_failed", zh="调用失败", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=5, code_str="0005", en="model_call_empty", zh="空响应记录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=998, code_str="0998", en="misc_captured", zh="兜底收录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=1001, code_str="1001", en="compression_requested", zh="压缩申请", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=1002, code_str="1002", en="compression_summary", zh="压缩执行", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=1003, code_str="1003", en="probe_questions", zh="基线题组", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=1004, code_str="1004", en="compression_probe_score", zh="压缩评分", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=1005, code_str="1005", en="compression_rollback", zh="压缩回滚", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=2001, code_str="2001", en="warning_unverified", zh="未证实警告", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=2002, code_str="2002", en="warning_dissent", zh="分歧警告", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=2003, code_str="2003", en="dissent_observed", zh="分歧观测", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=2004, code_str="2004", en="blocking_triggered", zh="阻断触发", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=2005, code_str="2005", en="user_override", zh="用户覆盖", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=2006, code_str="2006", en="warning_orphan_result", zh="孤儿工具结果", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=2007, code_str="2007", en="warning_orphan_handoff", zh="孤儿委派", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "○", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=2008, code_str="2008", en="loop_detected", zh="循环介入", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3001, code_str="3001", en="pep_denied", zh="拒绝", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=3002, code_str="3002", en="approval_required", zh="需批准", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=3003, code_str="3003", en="approval_granted", zh="已批准", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=3004, code_str="3004", en="duplicate_detected", zh="重复检测", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3005, code_str="3005", en="id_conflict", zh="标识冲突", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3006, code_str="3006", en="commit_rejected", zh="提交拒绝", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "—", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3007, code_str="3007", en="permission_promote", zh="晋升", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "—", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3008, code_str="3008", en="permission_demote", zh="降职", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "—", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3009, code_str="3009", en="role_freeze", zh="冻结", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3010, code_str="3010", en="role_unfreeze", zh="解冻", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3011, code_str="3011", en="permission_grant", zh="授予", kind="deterministic", attribution={"common": "—", "intermediary": "○", "sub": "○", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3012, code_str="3012", en="permission_revoke", zh="授权收回", kind="deterministic", attribution={"common": "—", "intermediary": "○", "sub": "○", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3013, code_str="3013", en="approval_denied", zh="审批拒绝", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3999, code_str="3999", en="section_adjusted", zh="段落调整", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=4001, code_str="4001", en="egress_restarted", zh="代理重启", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=4002, code_str="4002", en="snapshot_discarded", zh="快照丢弃", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=4003, code_str="4003", en="unit_opened", zh="单元开启", kind="deterministic", attribution={"common": "○", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4004, code_str="4004", en="unit_closed", zh="单元关闭", kind="deterministic", attribution={"common": "○", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4005, code_str="4005", en="batch_started", zh="批次开启", kind="deterministic", attribution={"common": "○", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4006, code_str="4006", en="batch_closed", zh="批次关闭", kind="deterministic", attribution={"common": "○", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4007, code_str="4007", en="torn_tail_recovered", zh="撕裂尾恢复", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4008, code_str="4008", en="tool_call", zh="工具调用", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=4009, code_str="4009", en="tool_result", zh="工具结果", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
+    EventTypeSpec(code=4010, code_str="4010", en="handoff", zh="委派", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "○", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4011, code_str="4011", en="worker_report", zh="汇报", kind="generated", attribution={"common": "—", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4012, code_str="4012", en="worker_context_selected", zh="首视图固化", kind="deterministic", attribution={"common": "—", "intermediary": "—", "sub": "●", "investigator": "●", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4013, code_str="4013", en="handoff_amended", zh="委派修订", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "—", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4014, code_str="4014", en="handoff_retracted", zh="委派撤回", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "—", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4015, code_str="4015", en="handoff_accepted", zh="委派接受", kind="deterministic", attribution={"common": "—", "intermediary": "○", "sub": "●", "investigator": "●", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4016, code_str="4016", en="worker_paused", zh="暂停", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "○", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4017, code_str="4017", en="worker_resumed", zh="恢复", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "○", "investigator": "○", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=4018, code_str="4018", en="user_inject", zh="用户介入", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": "—"}, audit_domain=None),
+    EventTypeSpec(code=4019, code_str="4019", en="anchor_marked", zh="手动锚点", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=4020, code_str="4020", en="agent_restarted", zh="AI会话重启", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=4021, code_str="4021", en="input_requested", zh="请求输入", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "●", "investigator": "—", "orchestrator": "—"}, audit_domain="task"),
 )
 
-EVENT_TYPES: dict[str, EventTypeSpec] = {spec.name: spec for spec in _SPECS}
+#: 0003 批次 A 随动改名（评审 0003 描述列裁定：泛化为 generated_output，旧名 alias 兼容历史事件）
+EN_ALIASES: dict[str, str] = {"intermediary_judgment": "generated_output"}
+
+EVENT_TYPES: dict[str, EventTypeSpec] = {spec.en: spec for spec in _SPECS}
+EVENT_TYPES_BY_ALIAS: dict[str, EventTypeSpec] = {
+    **{alias: EVENT_TYPES[target] for alias, target in EN_ALIASES.items()},
+    **EVENT_TYPES,
+}
 EVENT_TYPES_BY_CODE: dict[int, EventTypeSpec] = {spec.code: spec for spec in _SPECS}
+EVENT_TYPES_BY_CODE_STR: dict[str, EventTypeSpec] = {spec.code_str: spec for spec in _SPECS}
+
+#: wire 词位编号全集（event_type 落盘形态=四位补零串；二次 §1.1，偏移台账-02）
+EVENT_CODES: frozenset[str] = frozenset(spec.code_str for spec in _SPECS)
 
 DETERMINISTIC_EVENT_TYPES: frozenset[str] = frozenset(
-    spec.name for spec in _SPECS if spec.kind == "deterministic"
+    spec.en for spec in _SPECS if spec.kind == "deterministic"
 )
 GENERATED_EVENT_TYPES: frozenset[str] = frozenset(
-    spec.name for spec in _SPECS if spec.kind == "generated"
+    spec.en for spec in _SPECS if spec.kind == "generated"
 )
+
+
+def resolve_event_type(key: str) -> EventTypeSpec:
+    """统一解析键：wire 编号串（"4009"）/规范英文名/历史 alias 三者皆可。
+
+    词表纪律：解析失败=未登记（调用方按 W1 处置→0998 兜底收录）。
+    """
+    spec = EVENT_TYPES_BY_CODE_STR.get(key) or EVENT_TYPES_BY_ALIAS.get(key)
+    if spec is None:
+        msg = f"未登记的 event_type: {key!r}（词表纪律：先登记后使用）"
+        raise KeyError(msg)
+    return spec
+
+
+def verify_registry() -> None:
+    """结构自检（纯内存，无 IO）：号段齐全 6+5+8+14+21=54、编号唯一、生成型基数=5、
+    类列↔EventKind 一致、归属矩阵行五角色齐备。加载即校验（AF-08）。"""
+    problems: list[str] = []
+    if len(_SPECS) != 54:
+        problems.append(f"词数={len(_SPECS)}≠54")
+    segments = {"0": 6, "1": 5, "2": 8, "3": 14, "4": 21}
+    for head, expect in segments.items():
+        got = sum(1 for s in _SPECS if s.code_str.startswith(head))
+        if got != expect:
+            problems.append(f"号段 {head}xxx={got}≠{expect}")
+    codes = [s.code for s in _SPECS]
+    if len(codes) != len(set(codes)):
+        problems.append("编号重复")
+    gen = [s for s in _SPECS if s.kind == "generated"]
+    if len(gen) != 5 or {s.code_str for s in gen} != {"0003", "1002", "1003", "4008", "4011"}:
+        problems.append("生成型基数/集合异常（N4 派生集）")
+    for s in _SPECS:
+        if set(s.attribution) != set(ROLES):
+            problems.append(f"{s.code_str} 归属行角色键残缺")
+    if problems:
+        raise ValueError("registry 自检失败：" + "；".join(problems))
+
+
+verify_registry()
+
 
 #: output_kind 封闭枚举（R1 词表纪律；record＝确定型默认：输出即事件记录本身，v5.4.3）
 OUTPUT_KINDS: tuple[str, ...] = (

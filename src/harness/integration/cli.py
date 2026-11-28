@@ -238,7 +238,7 @@ def _cmd_run(
         f"TurnOutcome: judgment={outcome.judgment_uuid}"
         f" tool_rounds={outcome.tool_rounds} denials={outcome.denials}"
     )
-    judgments = app.query.events_of_type("intermediary_judgment")
+    judgments = app.query.events_of_type("generated_output")
     if judgments:
         final = judgments[-1]
         output_hash = final.output_hash
@@ -268,7 +268,7 @@ def _cmd_approve(path: str, required_uuid: str, reject: bool) -> int:
     session = new_session(app)
     ref = grant_approval(app, session, required_uuid, approved=not reject)
     if ref is None:
-        print(f"已否决 {required_uuid}（pep_denied/approval-rejected 已落盘）")
+        print(f"已否决 {required_uuid}（3013 approval_denied 已落盘）")
         return 0
     print(f"已批准 {required_uuid}")
     print(f"  approval_ref: required_id={ref.required_id} granted_id={ref.granted_id}")
