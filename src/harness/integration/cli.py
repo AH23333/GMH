@@ -7,6 +7,9 @@ D5 命令面（二次 §7.2 全映射）：
   anchor（4019）、grant / revoke（3011/3012）、promote / demote（3007/3008）、
   freeze / unfreeze（3009/3010）、config set（无词位→0998 收录→升号链）；
 - 只读观测面（不产事件）：signals / trace / audit（D16 拉取式；provenance 下钻）；
+- worker-request：worker 写请求通道（四次开放项 3 裁决=CLI 子命令一次性进程；
+  stdin/--draft-file draft JSON → D1 会话锁 → EWS checked 全管线 → stdout
+  Receipt JSON；4003-4006 中介会话 checked 路径的物理承载，二次 §7.2 L441）；
 - append 墓碑：D5 裁定——unit/batch 四词（4003-4006）CLI 直落白名单移除
   （迁移中介会话 checked 路径），2005 走 override 专属命令；任何 append 调用
   fail-closed 报错（保留显式错误面而非 argparse 无声 invalid choice）。
@@ -25,6 +28,7 @@ from pathlib import Path
 import uuid_utils
 
 from harness.bootstrap import (
+    PolicyRejected,
     bootstrap,
     commit_and_record,
     config_set,
@@ -43,8 +47,11 @@ from harness.bootstrap import (
 from harness.product.audit_browser import AuditBrowser
 from harness.product.receipt_renderer import ReceiptRenderer
 from harness.protocol.canonical import JSONValue
+from harness.protocol.event import EventDraft
+from harness.protocol.receipt import Receipt
 from harness.protocol.refs import ContentRef
 from harness.runtime.factory import make_agent_runtime
+from harness.runtime.session_runtime import SessionBusyError, SessionRuntime
 
 VERSION = "0.1.0"
 
@@ -146,6 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("--reason-code", default=None, help="reason_code 过滤")
     audit.add_argument("--decision-source", default=None, help="decision_source 过滤")
     audit.add_argument("--limit", type=int, default=None)
+    worker_request = sub.add_parser(
+        "worker-request",
+        help="worker 写请求通道（stdin/file draft JSON→EWS checked→stdout Receipt JSON）",
+    )
+    worker_request.add_argument("writer_id", help="worker writer 标识（如 worker-w1）")
+    worker_request.add_argument("path", nargs="?", default=".")
+    worker_request.add_argument(
+        "--draft-file", default=None, help="draft JSON 文件路径（缺省读 stdin）"
+    )
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -156,6 +172,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"harness: {err}", file=sys.stderr)
         return 2
     except ValueError as err:
+        print(f"harness: {err}", file=sys.stderr)
+        return 2
+    except SessionBusyError as err:
+        print(f"harness: {err}", file=sys.stderr)
+        return 2
+    except PolicyRejected as err:
         print(f"harness: {err}", file=sys.stderr)
         return 2
     return 0
@@ -210,6 +232,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             args.path, args.type, args.writer, args.reason_code,
             args.decision_source, args.limit,
         )
+    if command == "worker-request":
+        return _cmd_worker_request(args.path, args.writer_id, args.draft_file)
     return 0
 
 
@@ -497,3 +521,50 @@ def _parse_json_object(raw: str, flag: str) -> dict[str, JSONValue]:
 
 def _new_uuid_v7() -> str:
     return str(uuid_utils.uuid7())
+
+
+def _cmd_worker_request(path: str, writer_id: str, draft_file: str | None) -> int:
+    """worker 写请求通道（四次开放项 3 裁决：CLI 子命令一次性进程）。
+
+    流：draft JSON（stdin/--draft-file）→ writer 绑定校验 → D1 会话锁
+    （takeover → 4020 编排代落）→ EWS.append checked 全管线 → stdout
+    Receipt JSON（机读单行）+ stderr 人类行；PEP deny/坏 JSON/锁忙 → exit 2
+    （fail-closed）。4003-4006 经此通道=中介会话 checked 路径的物理承载
+    （二次 §7.2 L441；进程-文件归属红线：worker 零直接写权，写请求经
+    主进程 EWS 单路——三次图 8-1、不变量 13）。
+    """
+    root = Path(path)
+    raw = Path(draft_file).read_text(encoding="utf-8") if draft_file else sys.stdin.read()
+    try:
+        draft_obj = json.loads(raw)
+    except json.JSONDecodeError as err:
+        msg = f"坏 draft JSON: {err}"
+        raise ValueError(msg) from None
+    if not isinstance(draft_obj, dict):
+        msg = "draft 必须为 JSON 对象"
+        raise ValueError(msg)
+    if draft_obj.get("writer_id", writer_id) != writer_id:
+        msg = (
+            f"draft.writer_id {draft_obj.get('writer_id')!r} 与会话 writer "
+            f"{writer_id!r} 不符（writer-mismatch，PEP 绑定校验前置）"
+        )
+        raise ValueError(msg)
+    draft_obj.setdefault("writer_id", writer_id)
+    draft_obj.setdefault("uuid_v7", _new_uuid_v7())
+    app = bootstrap(root, writer_id=writer_id)
+    lock = SessionRuntime(root).acquire(writer_id)
+    try:
+        if lock.takeover:
+            takeover_session = new_session(app)
+            app.ews.append_event_audit(
+                "agent_restarted",
+                {"writer_id": writer_id, "pid": os.getpid()},
+                takeover_session,
+            )
+        session = new_session(app)
+        receipt: Receipt = app.ews.append(EventDraft.model_validate(draft_obj), session)
+    finally:
+        lock.release()
+    print(json.dumps(receipt.model_dump(mode="json"), ensure_ascii=False))
+    print(f"worker-request 已落账: {writer_id}", file=sys.stderr)
+    return 0

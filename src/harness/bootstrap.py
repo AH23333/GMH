@@ -49,7 +49,12 @@ from harness.versioning.commit_service import (
     CommitRejectedError,
     CommitService,
 )
-from harness.versioning.event_write_service import EventWriteService
+from harness.versioning.event_write_service import (
+    EventWriteService,
+)
+from harness.versioning.event_write_service import (
+    PolicyRejected as PolicyRejected,
+)
 from harness.versioning.query_service import QueryService
 from harness.versioning.replay_service import ReplayResult, ReplayService
 from harness.versioning.retrospect_index import RetrospectIndex
