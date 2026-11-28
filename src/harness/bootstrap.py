@@ -37,6 +37,7 @@ from harness.product.signal_projector import SignalProjector
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
+from harness.protocol.hlc import HLC
 from harness.protocol.refs import ApprovalRef
 from harness.runtime.delegate_runtime import DelegateRuntime
 from harness.runtime.session_runtime import SessionRuntime
@@ -255,6 +256,37 @@ def _taskbook_exists_in_store(root: Path):
         return (root / "objects" / name).is_file()
 
     return check
+
+
+def validate_session_binding(app: App, session: SessionContext) -> None:
+    """DM-02 一致性绑定（H-H3）：会话声明的 unit_id/batch_id 须对应账上
+    **开启且未关闭**的同类（4003 开/4004 未关、4005 开/4006 未关）——
+    伪造上下文 fail-closed 拒；None 不校验（未声明）。
+
+    消费面=会话声明链路（worker-request 会话字段扩展时接线，阶段 0
+    留位：函数级生产者先立，接线随消费面批次）。
+    """
+    checks = (
+        (session.unit_id, "4003", "4004", "unit_id", "unit"),
+        (session.batch_id, "4005", "4006", "batch_id", "batch"),
+    )
+    for id_value, open_code, close_code, id_key, label in checks:
+        if id_value is None:
+            continue
+        related: list[tuple[HLC, str]] = []
+        for code in (open_code, close_code):
+            for ev in app.query.events_of_type(code):
+                if (ev.payload or {}).get(id_key) == id_value:
+                    related.append((ev.hlc, ev.event_type))
+        is_open = False
+        for _, word in sorted(related):  # HLC 全序归并折叠开/关态
+            is_open = word == open_code
+        if not is_open:
+            msg = (
+                f"DM-02 绑定：会话声明 {label}={id_value!r} 在账上无未关闭的"
+                f"开启态（{open_code} 开、{close_code} 未关）——fail-closed"
+            )
+            raise ValueError(msg)
 
 
 def commit_and_record(

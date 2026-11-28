@@ -19,14 +19,14 @@ def test_full_fields() -> None:
         writer_id="worker-a",
         unit_id="u1",
         batch_id="b1",
-        slider="standard",
+        slider="gatekeeper",
     )
     assert (ctx.session_id, ctx.writer_id, ctx.unit_id, ctx.batch_id, ctx.slider) == (
         "s1",
         "worker-a",
         "u1",
         "b1",
-        "standard",
+        "gatekeeper",
     )
 
 

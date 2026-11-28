@@ -9,6 +9,21 @@
 
 from dataclasses import dataclass
 
+#: 治理滑轨档位封闭词表（构想 6.5 三档：全自动/守门员/全手动；评审 §3 3011 行
+#: "批准=用户/滑轨"）。档位注入 PDP 的行为语义=P24 拍板位（H-H3 阶段 0 只收
+#: 受控档位：自由字符串 → 封闭词表 fail-closed 校验，不臆造行为差异）。
+SLIDER_LEVELS: tuple[str, ...] = ("auto", "gatekeeper", "manual")
+
+
+def validate_slider(value: str | None) -> str | None:
+    """档位校验（DM-01 阶段 0 消费）：None=未设置；非空必须 ∈ 封闭词表。"""
+    if value is None:
+        return None
+    if value not in SLIDER_LEVELS:
+        msg = f"滑轨档位 {value!r} 不在封闭词表 {SLIDER_LEVELS}（fail-closed）"
+        raise ValueError(msg)
+    return value
+
 
 @dataclass(frozen=True)
 class SessionContext:
@@ -19,3 +34,6 @@ class SessionContext:
     unit_id: str | None = None
     batch_id: str | None = None
     slider: str | None = None
+
+    def __post_init__(self) -> None:
+        validate_slider(self.slider)
