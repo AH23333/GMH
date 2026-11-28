@@ -1,6 +1,6 @@
 {
  "source": "梳理评审与细化-2026-11-26.md#§3.1",
- "rev": "714909f",
+ "rev": "6221917",
  "generated_at": "2026-11-28",
  "words": [
   {
@@ -59,19 +59,6 @@
    "code": "0005",
    "zh": "空响应记录",
    "en": "model_call_empty",
-   "kind": "deterministic",
-   "attribution": {
-    "common": "○",
-    "intermediary": "○",
-    "sub": "○",
-    "investigator": "○",
-    "orchestrator": "●"
-   }
-  },
-  {
-   "code": "0998",
-   "zh": "兜底收录",
-   "en": "misc_captured",
    "kind": "deterministic",
    "attribution": {
     "common": "○",
@@ -420,19 +407,6 @@
    }
   },
   {
-   "code": "3999",
-   "zh": "段落调整",
-   "en": "section_adjusted",
-   "kind": "deterministic",
-   "attribution": {
-    "common": "○",
-    "intermediary": "○",
-    "sub": "○",
-    "investigator": "○",
-    "orchestrator": "●"
-   }
-  },
-  {
    "code": "4001",
    "zh": "代理重启",
    "en": "egress_restarted",
@@ -703,6 +677,32 @@
     "sub": "●",
     "investigator": "—",
     "orchestrator": "—"
+   }
+  },
+  {
+   "code": "0998",
+   "zh": "兜底收录",
+   "en": "misc_captured",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
+   }
+  },
+  {
+   "code": "3999",
+   "zh": "段落调整",
+   "en": "section_adjusted",
+   "kind": "deterministic",
+   "attribution": {
+    "common": "○",
+    "intermediary": "○",
+    "sub": "○",
+    "investigator": "○",
+    "orchestrator": "●"
    }
   }
  ]

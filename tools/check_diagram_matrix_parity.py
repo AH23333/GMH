@@ -1,132 +1,247 @@
-"""check_diagram_matrix_parity.py — 梳理评审文档一致性对账尺（七项）。
+r"""check_diagram_matrix_parity.py — 评审文一致性对账尺（A4 适配：锚定切侧车，D18/D24）。
 
-检查：① 四角色模板图图面零事件码（rev23 拍板：码只出现在图下清单，由 ⑥ 与矩阵对账）
-     ② §3.1 词表 = ③ §3.2 矩阵 = ④ §3 事件图（编号集三方全等，53）
-     ⑤ §2 权限模型：角色行所用字母 ⊆ 字母表封闭集；角色行所用域名 ⊆ 域名封闭集
-     ⑥ 四角色清单两列（●/○）= 矩阵对应列逐格全等（●/○ 另验条数）
-     ⑦ 兜底静态：0998 词表行含 misc_captured+原述类型名；3999 词表行=段落调整
-        （section_adjusted+升号留痕）
+七项实测 + 三静态 + N4：
+① 四角色模板图图面零事件码（§4.1-4.4 各 mermaid 块逐个提码）——保留直读
+②③④ 合并表对账：评审 §3.1 直读 54 词（表序=权威序，兜底词在表尾）↔ 侧车逐词
+   一致 ↔ 号段计数 6+5+8+14+21（§3 号段流水线图"N 词"标签核对，排除"词条"）
+⑤ 权限模型封闭集（六角色行：字母⊆字母表、域名⊆域名封闭集）——保留直读
+⑥ 列计数对账：评审 §3.1 直读逐列 ●/○/— 计数 ↔ 侧车 attribution 逐列一致
+   （侧车导出正确性对账；自洽：●+○+—+空=54）
+⑦ 兜底静态：0998=misc_captured+原述类型名、3999=section_adjusted+升号留痕
+S1 字母封闭：§2 全部行中"整格反引号"的 域:字母 组封闭（散文反引号不扫）
+S2 单写者——解析目标待设计澄清（偏移台账-06：合并表一词多 ● 合法），暂留位
+S3 落账域对齐：audit_domain=task 词 × ● 角色 → §2 角色行须有 task 域写字母
+N4 生成型五词派生：四篇设计文的五词枚举 == 侧车派生集；\d{4}(/\d{4})+ 序列幽灵码扫描
 零依赖：python tools/check_diagram_matrix_parity.py；exit 0=绿 1=红。
 """
-import io, re, pathlib, sys
 
-MD = pathlib.Path(__file__).resolve().parents[1] / 'docs' / '整理' / '个人梳理' / '梳理评审与细化-2026-11-26.md'
-s = MD.read_text(encoding='utf-8')
-fail = []
+from __future__ import annotations
 
-# ---- 矩阵 ----
-matrix = []
-for l in s.splitlines():
-    if l.startswith('| ') and l.count('|') == 7 and re.search(r'●|○|—', l):
-        c = [x.strip() for x in l.strip('|').split('|')]
-        if c[0].startswith(('编号', '---')):
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs" / "整理" / "个人梳理"
+MD = DOCS / "梳理评审与细化-2026-11-26.md"
+SIDECAR = DOCS / "评审事件表.sidecar.json"
+DESIGN_DOCS = [
+    DOCS / "架构初步设计-2026-11-27.md",
+    DOCS / "架构二次设计-2026-11-28.md",
+    DOCS / "架构三次设计-2026-11-28.md",
+    DOCS / "架构四次设计-2026-11-28.md",
+]
+
+ALPHABET = set("rwmxdscgaoG") | {"y"}  # y=回填（12 字母）
+DOMAINS = {"self", "file", "tools", "skill", "view", "delegate", "task", "unit",
+           "batch", "git", "runtime", "audit", "all"}
+ROLE_KEYS = ("common", "intermediary", "sub", "investigator", "orchestrator")
+SEGMENTS = {"0": 6, "1": 5, "2": 8, "3": 14, "4": 21}
+KINDS = {"生成型": "generated", "确定型": "deterministic"}
+
+fail: list[str] = []
+
+
+def norm_mark(cell: str) -> str:
+    cell = cell.strip()
+    return cell[0] if cell and cell[0] in {"●", "○", "—"} else ""
+
+
+def parse_doc_table(s: str) -> list[dict]:
+    """评审 §3.1 直读（与 export_sidecar.py 同款解析，两处不得漂移——以 ⑥ 对账兜底）。"""
+    i0 = s.index("### 3.1 统一事件表")
+    i1 = s.index("### 3.1.1")
+    words = []
+    for line in s[i0:i1].splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
             continue
-        matrix.append(c)
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) != 10 or not re.fullmatch(r"\d{4}", cells[0]):
+            continue
+        kind = KINDS.get(cells[8])
+        if kind is None:
+            fail.append(f"②§3.1 {cells[0]} '类'列非法 {cells[8]!r}")
+            continue
+        words.append({
+            "code": cells[0], "zh": cells[1].replace("**", ""), "en": cells[2].replace("`", ""),
+            "kind": kind,
+            "attribution": {k: norm_mark(v) for k, v in zip(ROLE_KEYS, cells[3:8])},
+        })
+    return words
 
 
-def row_codes(r):
-    return re.findall(r'\d{4}', r[0])
+def scan_line(line: str, chars: set[str], doms: set[str]) -> None:
+    """扫一行中"整格反引号"单元格的 域:字母 组（散文内嵌反引号不扫——防误报）。"""
+    for cell in line.strip().strip("|").split("|"):
+        m = re.fullmatch(r"`([^`]+)`", cell.strip())
+        if not m or ":" not in m.group(1):
+            continue  # 域:字母 组必有冒号；英文词条/散文反引号（无冒号）不扫
+        for grp in re.split(r"｜", m.group(1)):
+            grp = grp.strip()
+            if re.match(r"\d{4}(/\d{4})+", grp):
+                continue  # 预留段合并行仅供人读
+            g = re.match(r"([a-z][a-z+-]*):([a-zA-Z]+)(?:\([^)]*\))?", grp)
+            if not g:
+                if grp:
+                    doms.add("语法违规:" + grp[:14])
+                continue
+            for dom in g.group(1).split("+"):
+                if dom not in DOMAINS and dom != "all":
+                    doms.add(dom)
+            if "all:" in grp or g.group(1) == "all":
+                continue
+            for ch in g.group(2):
+                if ch not in ALPHABET:
+                    chars.add(ch)
 
 
-ROLES = [('### 4.1 普通AI', 1), ('### 4.2 中介AI', 2), ('### 4.3 子AI', 3), ('### 4.4 调查子AI', 4)]
+s = MD.read_text(encoding="utf-8")
+side = json.loads(SIDECAR.read_text(encoding="utf-8"))["words"]
+side_by_code = {w["code"]: w for w in side}
+doc_words = parse_doc_table(s)
 
-# ---- ① 四图图面零事件码（rev23 拍板：事件码只出现在图下清单）----
-for sec, col in ROLES:
+# ---- ① 四图图面零事件码 ----
+for sec in ("### 4.1 普通AI", "### 4.2 中介AI", "### 4.3 子AI", "### 4.4 调查子AI"):
     i0 = s.index(sec)
-    j0 = s.index('```mermaid', i0)
-    j1 = s.index('```', j0 + 10)
-    codes = sorted(set(re.findall(r'\d{4}', s[j0:j1])))
+    j0 = s.index("```mermaid", i0)
+    j1 = s.index("```", j0 + 10)
+    codes = sorted(set(re.findall(r"\d{4}", s[j0:j1])))
     if codes:
-        fail.append(f'①{sec} 图面仍含事件码 {codes}')
+        fail.append(f"①{sec} 图面仍含事件码 {codes}")
     print(f'{"PASS" if not codes else "FAIL"} ①{sec} 图面零事件码 残留={codes}')
 
-# ---- ②③④ 词表=矩阵=事件图 ----
-sec31 = s.split('### 3.1')[1].split('### 3.2')[0]
-voc = sorted(set(re.findall(r'\| (\d{4}) \| ', sec31)))
-mv = sorted({c for r in matrix for c in row_codes(r)})
-diagram = s.split('## 3. 事件提交')[1].split('### 3.1')[0]
-dv = sorted(set(re.findall(r'"(\d{4})', diagram)))
-ok234 = len(voc) == len(mv) == len(dv) and voc == mv == dv
+# ---- ②③④ 合并表对账：文 ↔ 车（含表序）↔ 号段 ----
+doc_codes = [w["code"] for w in doc_words]
+side_codes = [w["code"] for w in side]
+ok234 = (
+    len(doc_words) == 54 and len(side) == 54
+    and doc_codes == side_codes and doc_words == side
+)
 if not ok234:
-    fail.append(f'②③④三方不等 词表={len(voc)} 矩阵={len(mv)} 图={len(dv)} '
-                f'差={sorted(set(voc) ^ set(mv))}/{sorted(set(voc) ^ set(dv))}')
-print(f'{"PASS" if ok234 else "FAIL"} ②③④三方对账 词表={len(voc)} 矩阵={len(mv)} 图={len(dv)}')
+    order_diff = [(a, b) for a, b in zip(doc_codes, side_codes) if a != b]
+    content_diff = [w["code"] for w in doc_words if side_by_code.get(w["code"]) != w]
+    fail.append(f"②③④ 文<->车不一致 文={len(doc_words)} 车={len(side)} "
+                f"序差={order_diff[:6]} 内容差={content_diff[:6]}")
+print(f'{"PASS" if ok234 else "FAIL"} ②③④ 文<->车逐词一致（含表序） 文={len(doc_words)} 车={len(side)}')
 
-# ---- ⑤ 权限模型（语法约定：角色行每段 = 域:字母串(注)；字母串只含字母表；域名只在封闭集取）----
-sec2 = s.split('## 2. 权限码')[1].split('### 2.1')[0]
-ALPHABET = set('rwmxdscgaoG') | {'y'}  # y=回填
-DOMAINS = {'self', 'file', 'tools', 'skill', 'view', 'delegate', 'task', 'unit', 'batch',
-           'git', 'runtime', 'audit', 'all'}
+seg_counts = {h: sum(1 for c in side_codes if c.startswith(h)) for h in SEGMENTS}
+pipe = s.split("## 3. 事件提交")[1].split("### 3.1")[0]
+labels = sorted({int(m) for m in re.findall(r"(\d+)\s*词(?!条)", pipe)})
+ok4 = seg_counts == SEGMENTS and labels == sorted(SEGMENTS.values())
+if not ok4:
+    fail.append(f"④ 号段计数 车={seg_counts} 图标签={labels} 期望={SEGMENTS}")
+print(f'{"PASS" if ok4 else "FAIL"} ④ 号段计数 6+5+8+14+21={seg_counts} 图标签={labels}')
+
+# ---- ⑤ 权限模型（六角色行封闭集；保留直读）----
+sec2 = s.split("## 2. 权限码")[1].split("### 2.1")[0]
+role_rows = [l for l in sec2.splitlines()
+             if re.match(r"\| \*\*(普通AI|中介AI|子AI|调查子AI|用户|编排)", l)]
+assert len(role_rows) == 6, f"角色行数={len(role_rows)}"
 extra_chars, bad_doms = set(), set()
-rows = [l for l in sec2.splitlines() if re.match(r'\| \*\*(普通AI|中介AI|子AI|调查子AI|用户|编排)', l)]
-assert len(rows) == 6, f'角色行数={len(rows)}'
-for row in rows:
-    cell = re.search(r'`([^`]+)`', row)
-    for grp in re.split(r'｜', cell.group(1)):
-        grp = grp.strip()
-        if re.match(r'\d{4}(/\d{4})+', grp):
-            continue  # 预留段合并行仅供人读，不参与字母/域对账
-        m = re.match(r'([a-z][a-z+-]*):([a-zA-Z]+)(?:\([^)]*\))?', grp)
-        if not m:
-            if grp:
-                bad_doms.add('语法违规:' + grp[:14])
-            continue
-        for dom in m.group(1).split('+'):
-            if dom not in DOMAINS and dom != 'all':
-                bad_doms.add(dom)
-        if 'all:' in grp or m.group(1) == 'all':
-            continue
-        for ch in m.group(2):
-            if ch not in ALPHABET:
-                extra_chars.add(ch)
+for row in role_rows:
+    scan_line(row, extra_chars, bad_doms)
 extra_chars, bad_doms = sorted(extra_chars), sorted(bad_doms)
 ok5 = not extra_chars and not bad_doms
 if not ok5:
-    fail.append(f'⑤权限模型越界 字母{extra_chars} 域{bad_doms}')
+    fail.append(f"⑤权限模型越界 字母{extra_chars} 域{bad_doms}")
 print(f'{"PASS" if ok5 else "FAIL"} ⑤权限模型 字母表={"".join(sorted(ALPHABET))} '
       f'越界字母={extra_chars} 越界/语法问题={bad_doms}')
 
-# ---- ⑥ 清单两列 = 矩阵列（●/○ 逐格全等；条数另验）----
-sec_starts = [s.index(r[0]) for r in ROLES]
-BULLETS = {'●': r'- \*\*自身落账 ●（(\d+) 条）\*\*：([^\n]+)',
-           '○': r'- \*\*对象位 ○（(\d+) 条，账在他方）\*\*：([^\n]+)'}
-for k, (sec, col) in enumerate(ROLES):
-    i0 = sec_starts[k]
-    i1 = sec_starts[k + 1] if k + 1 < len(ROLES) else s.index('## 5. 顶层连通装配')
-    body = s[i0:i1]
-    colsets = {m: {c for r in matrix if r[col].startswith(m) for c in row_codes(r)} for m in BULLETS}
-    ok6 = True
-    for m, pat in BULLETS.items():
-        mm = re.search(pat, body)
-        if not mm:
-            fail.append(f'⑥{sec} 清单缺 {m} 行')
-            ok6 = False
-            continue
-        got = set(re.findall(r'\d{4}', mm.group(2)))
-        if got != colsets[m]:
-            fail.append(f'⑥{sec} 清单{m} 缺={sorted(colsets[m] - got)} 多={sorted(got - colsets[m])}')
-            ok6 = False
-        elif int(mm.group(1)) != len(got):
-            fail.append(f'⑥{sec} 清单{m} 条数{mm.group(1)}≠实点{len(got)}')
-            ok6 = False
-    print(f'{"PASS" if ok6 else "FAIL"} ⑥{sec} ●={len(colsets["●"])} ○={len(colsets["○"])}')
+# ---- ⑥ 列计数对账（评审直读 ↔ 侧车；自洽）----
+doc_counts = {k: {m: sum(1 for w in doc_words if w["attribution"][k] == m)
+                  for m in ("●", "○", "—", "")} for k in ROLE_KEYS}
+side_counts = {k: {m: sum(1 for w in side if w["attribution"][k] == m)
+                   for m in ("●", "○", "—", "")} for k in ROLE_KEYS}
+ok6 = doc_counts == side_counts and all(
+    sum(doc_counts[k][m] for m in ("●", "○", "—", "")) == 54 for k in ROLE_KEYS
+)
+if not ok6:
+    fail.append(f"⑥ 列计数 文<->车不一致 {doc_counts}≠{side_counts}")
+print(f'{"PASS" if ok6 else "FAIL"} ⑥ 列计数 '
+      f'编排●={doc_counts["orchestrator"]["●"]} 普通●={doc_counts["common"]["●"]} '
+      f'中介●={doc_counts["intermediary"]["●"]} 子●={doc_counts["sub"]["●"]} '
+      f'调查●={doc_counts["investigator"]["●"]}')
 
 # ---- ⑦ 兜底静态 ----
-row998 = [l for l in sec31.splitlines() if l.startswith('| 0998 |')]
-ok998 = len(row998) == 1 and 'misc_captured' in row998[0] and '原述类型名' in row998[0]
-row3999 = [l for l in sec31.splitlines() if l.startswith('| 3999 |')]
-ok3999 = len(row3999) == 1 and 'section_adjusted' in row3999[0] and '升号留痕' in row3999[0]
-if not ok998:
-    fail.append('⑦0998 词表行缺 misc_captured/原述类型名（或行缺失/重复）')
-if not ok3999:
-    fail.append('⑦3999 词表行缺 section_adjusted/升号留痕（或行缺失/重复）')
-print(f'{"PASS" if ok998 and ok3999 else "FAIL"} ⑦兜底静态 0998字段={"OK" if ok998 else "缺"} '
-      f'3999留痕词={"OK" if ok3999 else "缺"}')
+sec31 = s.split("### 3.1 统一事件表")[1].split("### 3.1.1")[0]
+row998 = [l for l in sec31.splitlines() if l.startswith("| 0998 |")]
+row3999 = [l for l in sec31.splitlines() if l.startswith("| 3999 |")]
+ok998 = len(row998) == 1 and "misc_captured" in row998[0] and "原述类型名" in row998[0]
+ok3999 = len(row3999) == 1 and "section_adjusted" in row3999[0] and "升号留痕" in row3999[0]
+if not (ok998 and ok3999):
+    fail.append("⑦兜底静态 0998/3999 行字段缺失或漂移")
+print(f'{"PASS" if ok998 and ok3999 else "FAIL"} ⑦兜底静态 0998={"OK" if ok998 else "缺"} '
+      f'3999={"OK" if ok3999 else "缺"}')
 
-print('blocks=', len(re.findall(r'```mermaid\n([\s\S]*?)```', s)))
+# ---- S1 字母封闭（§2 全部行的整格反引号单元格）----
+sec2_all = s.split("## 2. 权限码")[1].split("## 3. ")[0]
+s1_chars, s1_doms = set(), set()
+for line in sec2_all.splitlines():
+    scan_line(line, s1_chars, s1_doms)
+s1_chars, s1_doms = sorted(s1_chars), sorted(s1_doms)
+ok_s1 = not s1_chars and not s1_doms
+if not ok_s1:
+    fail.append(f"S1 字母封闭（§2 全行）越界 字母{s1_chars} 域{s1_doms}")
+print(f'{"PASS" if ok_s1 else "FAIL"} S1 字母封闭（§2 全行） '
+      f'越界字母={s1_chars} 越界/语法问题={s1_doms}')
+
+# ---- S2 单写者（留位）----
+print("SKIP S2 单写者——解析目标待设计澄清（偏移台账-06：合并表一词多 ● 合法）")
+
+# ---- S3 落账域对齐（task 域词 × ● 角色 → 角色行须有 task 写字母）----
+role_letters: dict[str, set[str]] = {}
+for row in role_rows:
+    label = re.match(r"\| \*\*([^*]+)\*\*", row)
+    name = label.group(1) if label else row[:8]
+    letters: set[str] = set()
+    for cell in row.strip().strip("|").split("|"):
+        m = re.fullmatch(r"`([^`]+)`", cell.strip())
+        if not m or ":" not in m.group(1):
+            continue  # 域:字母 组必有冒号；英文词条/散文反引号（无冒号）不扫
+        for grp in re.split(r"｜", m.group(1)):
+            g = re.match(r"([a-z][a-z+-]*):([a-zA-Z]+)", grp.strip())
+            if g and g.group(1) == "task":
+                letters |= set(g.group(2))
+    role_letters[name] = letters
+ROLE_COL = {"普通AI": "common", "中介AI": "intermediary", "子AI": "sub",
+            "调查子AI": "investigator", "编排": "orchestrator"}
+s3_bad: list[str] = []
+for w in side:
+    if w.get("audit_domain") != "task":
+        continue
+    for role_name, col in ROLE_COL.items():
+        if w["attribution"].get(col) == "●" and "w" not in role_letters.get(role_name, set()):
+            s3_bad.append(f"{w['code']}×{role_name}")
+ok_s3 = not s3_bad
+if not ok_s3:
+    fail.append(f"S3 落账域对齐（task）缺写字母 {s3_bad}")
+print(f'{"PASS" if ok_s3 else "FAIL"} S3 落账域对齐（task 域） 违例={s3_bad}')
+
+# ---- N4 生成型五词派生 + 幽灵码扫描 ----
+gen_side = sorted(w["code"] for w in side if w["kind"] == "generated")
+ok_n4 = True
+for doc in DESIGN_DOCS:
+    if not doc.exists():
+        continue
+    t = doc.read_text(encoding="utf-8")
+    for m in re.finditer(r"\b(0\d{3}|1\d{3}|2\d{3}|3\d{3}|4\d{3})(?:\s*/\s*\d{4})+", t):
+        seq = re.findall(r"\d{4}", m.group(0))
+        ghost = sorted({c for c in seq if c not in side_by_code})
+        if ghost:
+            fail.append(f"N4 幽灵码 {doc.name}：{ghost}（上下文 {m.group(0)[:40]}）")
+            ok_n4 = False
+    five = re.findall(r"0003\s*/\s*1002\s*/\s*1003\s*/\s*4008\s*/\s*4011", t)
+    if five and gen_side != ["0003", "1002", "1003", "4008", "4011"]:
+        fail.append(f"N4 {doc.name} 五词枚举与侧车派生集不一致")
+        ok_n4 = False
+print(f'{"PASS" if ok_n4 else "FAIL"} N4 生成型五词派生={gen_side} 幽灵码扫描（四设计文）')
+
+print("blocks=", len(re.findall(r"```mermaid\n([\s\S]*?)```", s)))
 if fail:
-    print('RESULT: FAIL')
+    print("RESULT: FAIL")
     for f in fail:
-        print('  -', f)
+        print("  -", f)
     sys.exit(1)
-print('RESULT: PASS (七项)')
+print("RESULT: PASS")

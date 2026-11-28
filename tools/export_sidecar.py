@@ -96,7 +96,8 @@ def main() -> int:
         "source": "梳理评审与细化-2026-11-26.md#§3.1",
         "rev": git_short_rev(),
         "generated_at": dt.date.today().isoformat(),
-        "words": sorted(words, key=lambda w: w["code"]),
+        # 表序=权威序（评审"清单=§3.1 表编排列"）；兜底词 0998/3999 在表尾，不排序
+        "words": words,
     }
     OUT.write_text(
         json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8",

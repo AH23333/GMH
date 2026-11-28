@@ -43,7 +43,6 @@ _SPECS: tuple[EventTypeSpec, ...] = (
     EventTypeSpec(code=3, code_str="0003", en="generated_output", zh="生成型输出", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=4, code_str="0004", en="model_call_failed", zh="调用失败", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=5, code_str="0005", en="model_call_empty", zh="空响应记录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
-    EventTypeSpec(code=998, code_str="0998", en="misc_captured", zh="兜底收录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=1001, code_str="1001", en="compression_requested", zh="压缩申请", kind="deterministic", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=1002, code_str="1002", en="compression_summary", zh="压缩执行", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
     EventTypeSpec(code=1003, code_str="1003", en="probe_questions", zh="基线题组", kind="generated", attribution={"common": "●", "intermediary": "●", "sub": "●", "investigator": "●", "orchestrator": ""}, audit_domain=None),
@@ -70,7 +69,6 @@ _SPECS: tuple[EventTypeSpec, ...] = (
     EventTypeSpec(code=3011, code_str="3011", en="permission_grant", zh="授予", kind="deterministic", attribution={"common": "—", "intermediary": "○", "sub": "○", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=3012, code_str="3012", en="permission_revoke", zh="授权收回", kind="deterministic", attribution={"common": "—", "intermediary": "○", "sub": "○", "investigator": "—", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=3013, code_str="3013", en="approval_denied", zh="审批拒绝", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
-    EventTypeSpec(code=3999, code_str="3999", en="section_adjusted", zh="段落调整", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=4001, code_str="4001", en="egress_restarted", zh="代理重启", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=4002, code_str="4002", en="snapshot_discarded", zh="快照丢弃", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=4003, code_str="4003", en="unit_opened", zh="单元开启", kind="deterministic", attribution={"common": "○", "intermediary": "●", "sub": "—", "investigator": "—", "orchestrator": "—"}, audit_domain=None),
@@ -92,6 +90,8 @@ _SPECS: tuple[EventTypeSpec, ...] = (
     EventTypeSpec(code=4019, code_str="4019", en="anchor_marked", zh="手动锚点", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=4020, code_str="4020", en="agent_restarted", zh="AI会话重启", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
     EventTypeSpec(code=4021, code_str="4021", en="input_requested", zh="请求输入", kind="deterministic", attribution={"common": "—", "intermediary": "●", "sub": "●", "investigator": "—", "orchestrator": "—"}, audit_domain="task"),
+    EventTypeSpec(code=998, code_str="0998", en="misc_captured", zh="兜底收录", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
+    EventTypeSpec(code=3999, code_str="3999", en="section_adjusted", zh="段落调整", kind="deterministic", attribution={"common": "○", "intermediary": "○", "sub": "○", "investigator": "○", "orchestrator": "●"}, audit_domain=None),
 )
 
 #: 0003 批次 A 随动改名（评审 0003 描述列裁定：泛化为 generated_output，旧名 alias 兼容历史事件）
