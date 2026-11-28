@@ -120,7 +120,8 @@ def test_call_id_required_types() -> None:
 
 def test_reason_codes_vocab() -> None:
     """A2/A6 迁移后全集=二次 §5.1 迁移表（role-mismatch→no-such-domain、
-    approval-rejected 移除→3013 词位、unit-not-closed 移除、+budget-exhausted/writer-suspended）。"""
+    approval-rejected 移除→3013 词位、unit-not-closed 移除、
+    +budget-exhausted/writer-suspended）。"""
     assert set(REASON_CODES) == {
         "core-doc-write", "cross-capability-boundary", "slider-manual-required",
         "writer-mismatch", "invalid-approval-ref", "pdp-timeout-fallback",

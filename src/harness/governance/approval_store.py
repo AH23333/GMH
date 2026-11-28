@@ -8,9 +8,8 @@
   uuid_v7（主键），created_at_ms 供 TTL 过期判定。
 """
 
-from typing import Protocol
-
 from enum import StrEnum
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 

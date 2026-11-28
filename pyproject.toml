@@ -30,11 +30,6 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.ruff]
-
-[tool.ruff.lint.per-file-ignores]
-# 协议载体一行一词：EventTypeSpec 长行为可读性优先（grep 友好），非疏漏
-"src/harness/protocol/registry.py" = ["E501"]
-
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
@@ -44,3 +39,7 @@ extend-exclude = ["docs"]
 select = ["E", "F", "W", "I", "UP", "B", "RUF"]
 # RUF001/002/003：中文全角标点误报（本项目注释/文案为中文，全角标点是有意的）
 ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# 协议载体一行一词：EventTypeSpec 长行为可读性优先（grep 友好），非疏漏
+"src/harness/protocol/registry.py" = ["E501"]
