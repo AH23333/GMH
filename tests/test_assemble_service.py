@@ -29,11 +29,10 @@ def write_route_decisions(app, session, intents: list[str]) -> None:
     for i, intent in enumerate(intents):
         app.ews.append_event_checked(
             EventDraft(
-                event_type="route_decision",
+                event_type="0001",
                 writer_id="main",
                 uuid_v7=UUIDS[i],
                 intent=intent,
-                decision="allow",
             ),
             session,
         )
@@ -52,7 +51,7 @@ class TestAssembleLoop:
         assert (repo / "views" / f"{result.input_hash}.json").is_file()
         # assemble_select 事件在流中，payload 带 input_hash（P1 决策落盘）
         events = list(app.event_store.read_shard("main"))
-        select = [e for e in events if e.event_type == "assemble_select"]
+        select = [e for e in events if e.event_type == "0002"]
         assert len(select) == 1
         assert select[0].payload["input_hash"] == result.input_hash
         assert select[0].payload["assemble_policy_version"] == ASSEMBLE_POLICY_VERSION
@@ -67,12 +66,12 @@ class TestAssembleLoop:
         app = bootstrap(repo)
         session = new_session(app)
         write_route_decisions(app, session, ["q1"])
-        app.ews.append_event_audit("pep_denied", {"probe": "noise"}, session)
+        app.ews.append_event_audit("3001", {"probe": "noise"}, session)
         result = app.assemble.assemble(10_000, session)
         assert len(result.selected_uuids) == 1
         rendered = (repo / "objects" / result.view.refs[0].hash).read_text(encoding="utf-8")
-        assert "pep_denied" not in rendered
-        assert "route_decision" in rendered
+        assert "3001" not in rendered
+        assert "0001" in rendered
 
     def test_render_is_one_line_summary(self, tmp_path: Path) -> None:
         """渲染 v0：单行摘要（payload 不进渲染，防超长行破坏 torn tail 语义）。"""
@@ -83,7 +82,7 @@ class TestAssembleLoop:
         result = app.assemble.assemble(10_000, session)
         content = (repo / "objects" / result.view.refs[0].hash).read_text(encoding="utf-8")
         assert content == render_event(
-            next(e for e in app.query.ordered_events() if e.event_type == "route_decision")
+            next(e for e in app.query.ordered_events() if e.event_type == "0001")
         )
         assert "\n" not in content
 
@@ -107,7 +106,7 @@ class TestAssembleLoop:
         app = bootstrap(repo)
         session = new_session(app)
         write_route_decisions(app, session, ["q1", "q2", "q3"])
-        route_events = app.query.events_of_type("route_decision")
+        route_events = app.query.events_of_type("0001")
         newest = route_events[-1]
         exact = app.token_estimator.estimate_chars(render_event(newest))
         result = app.assemble.assemble(exact, session)
@@ -127,7 +126,7 @@ class TestAssembleLoop:
         assert app.view_store.get(result.input_hash) == result.view
         select = [
             e for e in app.event_store.read_shard("main")
-            if e.event_type == "assemble_select"
+            if e.event_type == "0002"
         ]
         assert select[0].payload["selected_count"] == 0
 

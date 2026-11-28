@@ -35,9 +35,9 @@ class TestQueryService:
         repo = make_repo_with_corpus(tmp_path)
         app = bootstrap(repo)
         query = QueryService(app.replay)
-        tool_calls = query.events_of_type("tool_call")
+        tool_calls = query.events_of_type("4008")
         assert tool_calls
-        assert all(e.event_type == "tool_call" for e in tool_calls)
+        assert all(e.event_type == "4008" for e in tool_calls)
         assert query.events_of_type("no-such-type") == ()
 
     def test_events_excluding_types(self, tmp_path: Path) -> None:
@@ -59,8 +59,8 @@ class TestQueryService:
         before = shard.read_bytes()
         query = QueryService(app.replay)
         query.ordered_events()
-        query.events_of_type("tool_call")
-        query.events_excluding_types(("tool_call",))
+        query.events_of_type("4008")
+        query.events_excluding_types(("4008",))
         assert shard.read_bytes() == before
 
     def test_empty_repo_empty_projection(self, tmp_path: Path) -> None:

@@ -59,7 +59,7 @@ def parse_stored_line(line: str) -> Event:
         msg = "事件行不是 JSON 对象"
         raise MalformedLineError(msg)
     try:
-        upcast_line(raw)
+        raw = upcast_line(raw)  # v1→v2（偏移台账-01/02）：en→编号串、decision str→None
         return parse_event(raw)
     except ValueError as err:  # 含 pydantic ValidationError（ValueError 子类）
         msg = f"事件校验失败: {err}"

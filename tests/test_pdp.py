@@ -60,7 +60,7 @@ class TestRuleBasedPDP:
 
     def test_fnmatch_wildcards(self, tmp_path: Path) -> None:
         pdp = RuleBasedPDP(_write_table(tmp_path / "p.json", _allow_all_table()))
-        assert pdp.decide("worker-a", "write_event", "route_decision").result == (
+        assert pdp.decide("worker-a", "write_event", "0001").result == (
             "approval_required"
         )
         assert pdp.decide("worker-b", "write_event", "anything").result == "approval_required"
@@ -72,7 +72,7 @@ class TestRuleBasedPDP:
 
     def test_no_match_falls_to_default(self, tmp_path: Path) -> None:
         pdp = RuleBasedPDP(_write_table(tmp_path / "p.json", _allow_all_table()))
-        decision = pdp.decide("intruder", "write_event", "route_decision")
+        decision = pdp.decide("intruder", "write_event", "0001")
         assert decision.result == "deny"
         assert decision.decision_source == "rule"
         assert decision.reason_code is None

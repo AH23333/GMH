@@ -80,10 +80,10 @@ class TestBootstrap:
         """
         app = bootstrap(make_repo(tmp_path))
         session = new_session(app)
-        app.ews.append_event_audit("pep_denied", {"probe": "bind-check"}, session)
+        app.ews.append_event_audit("3001", {"probe": "bind-check"}, session)
         events = list(app.event_store.read_shard(session.writer_id))
         assert len(events) == 1
-        assert events[0].event_type == "pep_denied"
+        assert events[0].event_type == "3001"
 
     def test_missing_policy_fails_closed(self, tmp_path: Path) -> None:
         repo = make_repo(tmp_path)
@@ -106,7 +106,7 @@ class TestD1Recovery:
         assert recover_torn_tails(app, session) == 55
         events = list(app.event_store.read_shard("main"))
         assert len(events) == 5  # 4 完整 + 4007
-        assert events[-1].event_type == "torn_tail_recovered"
+        assert events[-1].event_type == "4007"
         assert events[-1].payload == {"writer_id": "main", "discarded_bytes": 55}
         # 截断已发生：文件尾闭合、torn 归零
         assert app.event_store.torn_tail_bytes("main") == 0
@@ -156,13 +156,13 @@ class TestRecordFindings:
         result = record_replay_findings(app, session)
         assert len(result.duplicates) == 4  # 4 行全抄送
         events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        audit_3004 = [e for e in events if e.event_type == "duplicate_detected"]
+        audit_3004 = [e for e in events if e.event_type == "3004"]
         assert len(audit_3004) == 4
         assert all(e.payload["duplicate_writer_id"] == "worker-a" for e in audit_3004)
         # 幂等：重跑不重复落
         record_replay_findings(app, session)
         events2 = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert len([e for e in events2 if e.event_type == "duplicate_detected"]) == 4
+        assert len([e for e in events2 if e.event_type == "3004"]) == 4
 
     def test_id_conflict_recorded_once(self, tmp_path: Path) -> None:
         """同 uuid 异内容 → 3005 落盘一次（副本坐标进 payload）；重跑幂等。"""
@@ -172,7 +172,7 @@ class TestRecordFindings:
         # 经 EWS 正常写两行，然后手改 worker-a 分片同一 uuid 的 intent（异内容）
         for i in range(2):
             app.ews.append_event_checked(
-                _draft("route_decision", f"01936b0a-7c00-7000-8000-00000000000{i}"),
+                _draft("0001", f"01936b0a-7c00-7000-8000-00000000000{i}"),
                 session,
             )
         shard = repo / "events" / "main.jsonl"
@@ -187,13 +187,13 @@ class TestRecordFindings:
         result = record_replay_findings(app, session)
         assert len(result.id_conflicts) == 1
         events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        audit_3005 = [e for e in events if e.event_type == "id_conflict"]
+        audit_3005 = [e for e in events if e.event_type == "3005"]
         assert len(audit_3005) == 1
         copies = audit_3005[0].payload["copies"]
         assert isinstance(copies, list) and len(copies) == 2
         record_replay_findings(app, session)
         events2 = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert len([e for e in events2 if e.event_type == "id_conflict"]) == 1
+        assert len([e for e in events2 if e.event_type == "3005"]) == 1
 
 
 def _draft(event_type: str, uuid_v7: str):
@@ -204,7 +204,6 @@ def _draft(event_type: str, uuid_v7: str):
         writer_id="main",
         uuid_v7=uuid_v7,
         intent="bootstrap-test",
-        decision="allow",
     )
 
 
@@ -225,7 +224,7 @@ class TestCliCommands:
         assert main(["replay", str(repo)]) == 0
         store = JsonlEventStore(repo)
         events = list(store.read_shard("main"))
-        assert events[-1].event_type == "torn_tail_recovered"
+        assert events[-1].event_type == "4007"
         assert store.torn_tail_bytes("main") == 0
 
     def test_replay_missing_init_hint(self, tmp_path: Path) -> None:

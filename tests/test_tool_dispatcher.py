@@ -11,7 +11,7 @@
 - tool_call 载荷约定（本切片钉死）：payload = {tool_name, arguments}；
   tool_result 载荷：payload = {tool_name, is_error}；
 - tool_result 是确定型事件（非生成型）：无四元 hash，但 output_kind
-  = "tool_result" + call_id 配对 + output_hash 必有（协议校验证人）。
+  = "4009" + call_id 配对 + output_hash 必有（协议校验证人）。
 """
 
 from pathlib import Path
@@ -47,11 +47,10 @@ def put_tool_call(
     不越权署 writer_id）。
     """
     draft = EventDraft(
-        event_type="tool_call",
+        event_type="4008",
         writer_id=session.writer_id,
         uuid_v7="01936b0a-7c00-7000-8000-00000000000a",
         intent="tool:" + tool_name,
-        decision="allow",
         output_kind="tool_call",
         call_id="01936b0a-7c00-7000-8000-00000000000a",
         payload={"tool_name": tool_name, "arguments": arguments},
@@ -61,7 +60,7 @@ def put_tool_call(
         output_hash="1" * 64,
     )
     app.ews.append_event_checked(draft, session)
-    events = app.query.events_of_type("tool_call")
+    events = app.query.events_of_type("4008")
     assert len(events) == 1
     return events[0]
 
@@ -87,7 +86,7 @@ class TestDispatchKnownTool:
         dispatcher = make_dispatcher(app, {"echo": echo_tool})
         draft = dispatcher.dispatch(call, session)
         assert isinstance(draft, EventDraft)
-        assert draft.event_type == "tool_result"
+        assert draft.event_type == "4009"
         assert draft.output_kind == "tool_result"
         assert draft.call_id == call.uuid_v7
         assert draft.output_hash is not None
@@ -141,7 +140,7 @@ class TestDispatchKnownTool:
         call = put_tool_call(app, session, "echo", {"text": "x"})
         dispatcher = make_dispatcher(app, {"echo": echo_tool})
         dispatcher.dispatch(call, session)
-        assert app.query.events_of_type("tool_result") == ()
+        assert app.query.events_of_type("4009") == ()
 
 
 class TestErrorFeedBack:
@@ -178,7 +177,7 @@ class TestCheckedAppend:
         dispatcher = make_dispatcher(app, {"echo": echo_tool})
         draft = dispatcher.dispatch(call, session)
         app.ews.append_event_checked(draft, session)
-        results = app.query.events_of_type("tool_result")
+        results = app.query.events_of_type("4009")
         assert len(results) == 1
         assert results[0].call_id == call.uuid_v7
         assert results[0].output_kind == "tool_result"
@@ -190,7 +189,7 @@ class TestCheckedAppend:
         dispatcher = make_dispatcher(app, {"echo": echo_tool})
         draft = dispatcher.dispatch(call, session)
         app.ews.append_event_checked(draft, session)
-        results = app.query.events_of_type("tool_result")
+        results = app.query.events_of_type("4009")
         call_ids = {event.call_id for event in results}
         assert call.uuid_v7 in call_ids
 
@@ -200,11 +199,10 @@ class TestFailClosed:
         """tool_call 载荷缺 tool_name：ValueError fail-closed（载荷约定钉死）。"""
         app, session = make_repo(tmp_path)
         draft = EventDraft(
-            event_type="tool_call",
+            event_type="4008",
             writer_id=session.writer_id,
             uuid_v7="01936b0a-7c00-7000-8000-00000000000b",
             intent="tool:broken",
-            decision="allow",
             output_kind="tool_call",
             call_id="01936b0a-7c00-7000-8000-00000000000b",
             payload={"arguments": {}},  # 缺 tool_name
@@ -214,7 +212,7 @@ class TestFailClosed:
             output_hash="1" * 64,
         )
         app.ews.append_event_checked(draft, session)
-        call = app.query.events_of_type("tool_call")[0]
+        call = app.query.events_of_type("4008")[0]
         dispatcher = make_dispatcher(app, {"echo": echo_tool})
         with pytest.raises(ValueError):
             dispatcher.dispatch(call, session)

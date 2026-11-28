@@ -76,9 +76,9 @@ def test_result_event_type_mapping() -> None:
     """PASS / PENDING 不落结果事件；三警告/阻断态各归其位（2001/2002/2004）。"""
     assert result_event_type(TruthTableOutcome.PASS) is None
     assert result_event_type(TruthTableOutcome.PENDING) is None
-    assert result_event_type(TruthTableOutcome.UNVERIFIED) == "warning_unverified"
-    assert result_event_type(TruthTableOutcome.DISSENT) == "warning_dissent"
-    assert result_event_type(TruthTableOutcome.BLOCK) == "blocking_triggered"
+    assert result_event_type(TruthTableOutcome.UNVERIFIED) == "2001"
+    assert result_event_type(TruthTableOutcome.DISSENT) == "2002"
+    assert result_event_type(TruthTableOutcome.BLOCK) == "2004"
 
 
 def test_row_snapshot_shape() -> None:

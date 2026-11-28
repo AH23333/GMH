@@ -49,7 +49,7 @@ def make_approval_repo(tmp_path: Path) -> Path:
                     {
                         "actor": "main",
                         "action": "write_event",
-                        "resource": "route_decision",
+                        "resource": "0001",
                         "result": "approval_required",
                         "reason_code": "slider-manual-required",
                     }
@@ -66,11 +66,10 @@ def _draft(uuid_v7: str, approval_ref: ApprovalRef | None = None):
     from harness.protocol.event import EventDraft
 
     return EventDraft(
-        event_type="route_decision",
+        event_type="0001",
         writer_id="main",
         uuid_v7=uuid_v7,
         intent="approval-test",
-        decision="allow",
         approval_ref=approval_ref,
     )
 
@@ -84,7 +83,7 @@ def request_approval(app, session, uuid_v7: str):
     else:
         raise AssertionError("approval_required 策略下原操作必须 PolicyRejected")
     events = audit_events(app)
-    required = [e for e in events if e.event_type == "approval_required"]
+    required = [e for e in events if e.event_type == "3002"]
     assert len(required) == 1
     return required[0]
 
@@ -99,7 +98,7 @@ class TestApprovalArc:
         required = request_approval(app, session, original_uuid)
         assert required.payload["event_uuid_v7"] == original_uuid
         assert required.payload["actor"] == "main"
-        assert required.payload["resource"] == "route_decision"
+        assert required.payload["resource"] == "0001"
         assert required.payload["reason_code"] == "slider-manual-required"
 
     def test_grant_then_resubmit_full_arc(self, tmp_path: Path) -> None:
@@ -114,7 +113,7 @@ class TestApprovalArc:
         assert ref.required_id == required.uuid_v7
         granted = find_event(app, ref.granted_id)
         assert granted is not None
-        assert granted.event_type == "approval_granted"
+        assert granted.event_type == "3003"
         assert granted.payload["approval_required_uuid"] == required.uuid_v7
         assert granted.payload["event_uuid_v7"] == original_uuid
         # 带 ref 重提交原操作（同 uuid）→ grant_lookup 放行
@@ -133,7 +132,7 @@ class TestApprovalArc:
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000000a003")
         assert grant_approval(app, session, required.uuid_v7, approved=False) is None
         denied = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in denied] == ["approval_denied"]  # A7：3013∈3004-3013→_audit
+        assert [e.event_type for e in denied] == ["3013"]  # A7：3013∈3004-3013→_audit
         assert denied[0].payload["decision_source"] == "human"
         assert denied[0].payload["approval_required_uuid"] == required.uuid_v7
 
@@ -158,9 +157,9 @@ class TestApprovalArc:
         original_uuid = "01936b0a-7c00-7000-8000-00000000a004"
         request_approval(app, session, original_uuid)
         # 非 3002 事件（pep_denied 探针）的 uuid 拿去 grant 必须 fail-closed
-        app.ews.append_event_audit("pep_denied", {"probe": "non-3002"}, session)
+        app.ews.append_event_audit("3001", {"probe": "non-3002"}, session)
         denied_uuid = next(
-            e.uuid_v7 for e in audit_events(app) if e.event_type == "pep_denied"
+            e.uuid_v7 for e in audit_events(app) if e.event_type == "3001"
         )
         try:
             grant_approval(app, session, denied_uuid)
@@ -219,7 +218,7 @@ class TestRefHardening:
             pass
         else:
             raise AssertionError("伪造 approval_ref 必须 PolicyRejected")
-        denied = [e for e in audit_events(app) if e.event_type == "pep_denied"]
+        denied = [e for e in audit_events(app) if e.event_type == "3001"]
         assert len(denied) == 1
         assert denied[0].payload["reason_code"] == "invalid-approval-ref"
 
@@ -268,7 +267,7 @@ class TestApprovalStoreProtocol:
             required_id="01936b0a-7c00-7000-8000-00000000f001",
             session_id="s",
             actor="main",
-            resource="route_decision",
+            resource="0001",
             created_at_ms=1,
         )
         store.save(record)
@@ -284,7 +283,7 @@ class TestApproveCli:
         session = new_session(app)
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000001001")
         assert main(["approve", required.uuid_v7, str(repo)]) == 0
-        granted = [e for e in audit_events(app) if e.event_type == "approval_granted"]
+        granted = [e for e in audit_events(app) if e.event_type == "3003"]
         assert len(granted) == 1
         assert main(["status", str(repo)]) == 0
 
@@ -295,7 +294,7 @@ class TestApproveCli:
         required = request_approval(app, session, "01936b0a-7c00-7000-8000-00000001002")
         assert main(["approve", "--reject", required.uuid_v7, str(repo)]) == 0
         denied = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in denied] == ["approval_denied"]  # A6/A7：3013→_audit
+        assert [e.event_type for e in denied] == ["3013"]  # A6/A7：3013→_audit
 
     def test_approve_forged_uuid_exit_2(self, tmp_path: Path) -> None:
         repo = make_approval_repo(tmp_path)

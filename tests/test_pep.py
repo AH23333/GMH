@@ -27,13 +27,12 @@ def _registry() -> WriterRegistry:
     return registry
 
 
-def _draft(writer_id: str = "intermediary", event_type: str = "route_decision") -> EventDraft:
+def _draft(writer_id: str = "intermediary", event_type: str = "0001") -> EventDraft:
     return EventDraft(
         event_type=event_type,
         writer_id=writer_id,
         uuid_v7=str(uuid_utils.uuid7()),
         intent="test-intent",
-        decision="record",
     )
 
 
@@ -84,7 +83,7 @@ def test_allow_no_audit_emitted() -> None:
     decision = _pep(pdp, sink).check(_draft(), _session())
     assert decision.result == "allow"
     assert sink.calls == []
-    assert pdp.calls == [("intermediary", "write_event", "route_decision")]
+    assert pdp.calls == [("intermediary", "write_event", "0001")]
 
 
 def test_deny_emits_pep_denied_with_payload() -> None:
@@ -104,7 +103,7 @@ def test_deny_emits_pep_denied_with_payload() -> None:
     assert event_type == "pep_denied"
     assert payload["actor"] == "intermediary"
     assert payload["action"] == "write_event"
-    assert payload["resource"] == "route_decision"
+    assert payload["resource"] == "0001"
     assert payload["event_uuid_v7"] == draft.uuid_v7
     assert payload["reason_code"] == "cross-capability-boundary"
     assert session.session_id == "sess-1"
@@ -122,7 +121,7 @@ def test_approval_required_emits_audit_immediately() -> None:
     sink = RecordingSink()
     decision = _pep(pdp, sink).check(_draft(), _session())
     assert decision.result == "approval_required"
-    assert sink.calls[0][0] == "approval_required"
+    assert sink.calls[0][0] == "approval_required"  # 同上
     assert sink.calls[0][1]["reason_code"] == "core-doc-write"
 
 
@@ -136,7 +135,7 @@ def test_writer_mismatch_denies_without_pdp() -> None:
     assert decision.result == "deny"
     assert decision.reason_code == "writer-mismatch"
     assert pdp.calls == []  # PDP 未被咨询：绑定检查先行
-    assert sink.calls[0][0] == "pep_denied"
+    assert sink.calls[0][0] == "pep_denied"  # pep.audit 出口规范化为规范名（wire 落盘=编号串）
     assert sink.calls[0][1]["event_writer_id"] == "worker-a"
     assert sink.calls[0][1]["reason_code"] == "writer-mismatch"
 
@@ -145,13 +144,13 @@ def test_audit_rejects_non_whitelist_event_type() -> None:
     sink = RecordingSink()
     pep = _pep(StubPDP(Decision(result="allow", decision_source="rule")), sink)
     with pytest.raises(ValueError, match=r"白名单外事件"):
-        pep.audit("route_decision", {}, _session())
+        pep.audit("0001", {}, _session())
 
 
 def test_audit_without_bound_sink_fails_closed() -> None:
     pep = _pep(StubPDP(Decision(result="allow", decision_source="rule")))
     with pytest.raises(RuntimeError, match=r"审计出口未绑定"):
-        pep.audit("pep_denied", {}, _session())
+        pep.audit("3001", {}, _session())
 
 
 def test_deny_without_bound_sink_fails_closed() -> None:
@@ -171,6 +170,6 @@ def test_unregistered_session_writer_is_wiring_error() -> None:
 def test_pdp_receives_event_type_as_resource() -> None:
     pdp = StubPDP(Decision(result="allow", decision_source="rule"))
     _pep(pdp, RecordingSink()).check(
-        _draft(event_type="assemble_select"), _session()
+        _draft(event_type="0002"), _session()
     )
-    assert pdp.calls == [("intermediary", "write_event", "assemble_select")]
+    assert pdp.calls == [("intermediary", "write_event", "0002")]

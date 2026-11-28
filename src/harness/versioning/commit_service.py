@@ -27,7 +27,7 @@ TRAILER_REVERSIBLE = "Reversible"
 TRAILER_EVENT_WRITER = "Event-Writer"
 
 #: Reversible 聚合的覆盖范围事件（工具/委派——已执行副作用载体）
-_REVERSIBLE_SCOPE_EVENT_TYPES = frozenset({"tool_call", "tool_result", "handoff"})
+_REVERSIBLE_SCOPE_EVENT_TYPES = frozenset({"4008", "4009", "4010"})
 
 
 class CommitRejectedError(Exception):

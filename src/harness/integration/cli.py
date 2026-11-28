@@ -40,11 +40,11 @@ VERSION = "0.1.0"
 
 #: CLI append 白名单：人工语义事件（接入域策略，非协议词表）
 CLI_APPENDABLE_EVENT_TYPES: tuple[str, ...] = (
-    "unit_opened",
-    "unit_closed",
-    "batch_started",
-    "batch_closed",
-    "user_override",
+    "4003",
+    "4004",
+    "4005",
+    "4006",
+    "2005",
 )
 
 #: assemble 默认预算（与 BAILU smoke 先例一致，tools/bailu_smoke.py）
@@ -184,7 +184,6 @@ def _cmd_append(path: str, event_type: str, intent: str, payload_json: str | Non
         writer_id=session.writer_id,
         uuid_v7=_new_uuid_v7(),
         intent=intent,
-        decision="allow",
         payload=payload,
     )
     receipt = app.ews.append(draft, session)
@@ -238,7 +237,7 @@ def _cmd_run(
         f"TurnOutcome: judgment={outcome.judgment_uuid}"
         f" tool_rounds={outcome.tool_rounds} denials={outcome.denials}"
     )
-    judgments = app.query.events_of_type("generated_output")
+    judgments = app.query.events_of_type("0003")
     if judgments:
         final = judgments[-1]
         output_hash = final.output_hash

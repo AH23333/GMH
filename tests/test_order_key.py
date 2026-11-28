@@ -11,13 +11,12 @@ ZERO_HASH = "0" * 64
 
 def make_event(wall_ms: int, logical: int, writer_id: str, seq: int) -> Event:
     return Event(
-        event_type="route_decision",
+        event_type="0001",
         hlc=HLC(wall_ms, logical),
         seq=seq,
         writer_id=writer_id,
         uuid_v7=f"{writer_id}-{seq}",
         intent="test",
-        decision="rule-x",
         prev_hash=ZERO_HASH,
     )
 

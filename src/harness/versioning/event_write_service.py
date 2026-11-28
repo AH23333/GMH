@@ -62,7 +62,7 @@ from harness.substrate.writer_registry import shard_relpath
 class PolicyRejected(Exception):
     """PEP 拒绝 / 待批（原事件未落盘，蓝图 §9 append 契约的拒绝臂）。
 
-    decision.result == "deny"：策略拒绝；"approval_required"：待批挂起
+    decision.result == "deny"：策略拒绝；"3002"：待批挂起
     （approval_required 审计事件已落盘，架构 7.2）；两种情况审计痕迹均已
     由 PEP 留下（架构 v5.2 H3）。
     """
@@ -187,7 +187,7 @@ class EventWriteService:
             writer_id=self._route_writer(spec, session.writer_id),
             uuid_v7=str(uuid_utils.uuid7()),
             intent=spec.en,
-            decision="record",
+            decision=None,  # audit 路径不携带 PEP 判定对象（词位本身即记录）
             payload=payload,
         )
         return self._append(draft, session, None)
@@ -219,10 +219,18 @@ class EventWriteService:
         )
 
     def _redact_draft(self, draft: EventDraft, source_path: str) -> EventDraft:
-        """写前脱敏（架构 7.1）：intent/decision/payload 文本字段，结构保持。"""
+        """写前脱敏（架构 7.1）：intent/decision.notes/payload 文本字段，结构保持。
+
+        decision=A3 对象形（Decision|None）——只脱自由文本 notes；reason_code/
+        decision_source 属登记词表不经脱敏。"""
+        redacted_decision = draft.decision
+        if redacted_decision is not None and redacted_decision.notes:
+            redacted_decision = redacted_decision.model_copy(
+                update={"notes": self._redact_text(redacted_decision.notes, source_path)}
+            )
         update: dict[str, JSONValue] = {
             "intent": self._redact_text(draft.intent, source_path),
-            "decision": self._redact_text(draft.decision, source_path),
+            "decision": redacted_decision,
             "payload": self._redact_value(draft.payload, source_path),
         }
         return draft.model_copy(update=update)

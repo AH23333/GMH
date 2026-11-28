@@ -32,11 +32,11 @@ class TestAuditShard:
         app = bootstrap(repo)
         session = new_session(app)
         app.ews.append_event_audit(
-            "commit_rejected", {"reason": "测试"}, session
+            "3006", {"reason": "测试"}, session
         )
         assert (repo / AUDIT_SHARD).exists()
         audit_events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in audit_events] == ["commit_rejected"]
+        assert [e.event_type for e in audit_events] == ["3006"]
         assert audit_events[0].writer_id == AUDIT_WRITER_ID
         # 会话分片零审计事件
         assert not list(app.event_store.read_shard(session.writer_id))
@@ -48,16 +48,15 @@ class TestAuditShard:
         session = new_session(app)
         app.ews.append_event_checked(
             EventDraft(
-                event_type="unit_opened",
+                event_type="4003",
                 writer_id=session.writer_id,
                 uuid_v7=str(uuid_utils.uuid7()),
                 intent="q",
-                decision="allow",
             ),
             session,
         )
-        app.ews.append_event_audit("commit_rejected", {"reason": "一"}, session)
-        app.ews.append_event_audit("commit_rejected", {"reason": "二"}, session)
+        app.ews.append_event_audit("3006", {"reason": "一"}, session)
+        app.ews.append_event_audit("3006", {"reason": "二"}, session)
         audit = list(app.event_store.read_shard(AUDIT_WRITER_ID))
         assert [e.seq for e in audit] == [0, 1]
         session_events = list(app.event_store.read_shard(session.writer_id))
@@ -69,11 +68,10 @@ class TestAuditShard:
         app = bootstrap(repo)
         session = new_session(app)
         draft = EventDraft(
-            event_type="unit_opened",
+            event_type="4003",
             writer_id=AUDIT_WRITER_ID,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="伪装审计 writer",
-            decision="allow",
         )
         with pytest.raises(ValueError, match="只能经 audit 路径写入"):
             app.ews.append_event_checked(draft, session)
@@ -86,11 +84,10 @@ class TestAuditShard:
         event_uuid = str(uuid_utils.uuid7())
         receipt = app.ews.append(
             EventDraft(
-                event_type="commit_rejected",
+                event_type="3006",
                 writer_id=session.writer_id,  # 调用方署名被强制改写为 _audit
                 uuid_v7=event_uuid,
                 intent="cli-commit",
-                decision="record",
                 payload={"reason": "路由透传"},
             ),
             session,
@@ -107,9 +104,9 @@ class TestAuditShard:
         repo = _init(tmp_path)
         app = bootstrap(repo)
         session = new_session(app)
-        app.ews.append_event_audit("commit_rejected", {"reason": "重放"}, session)
+        app.ews.append_event_audit("3006", {"reason": "重放"}, session)
         result = app.replay.replay()
-        assert [e.event_type for e in result.events] == ["commit_rejected"]
+        assert [e.event_type for e in result.events] == ["3006"]
         assert result.events[0].writer_id == AUDIT_WRITER_ID
 
     def test_pep_denied_lands_in_actor_shard(self, tmp_path: Path) -> None:
@@ -120,14 +117,13 @@ class TestAuditShard:
         session = new_session(app)
         # writer-mismatch：draft 署非会话 writer → PEP 拒
         draft = EventDraft(
-            event_type="unit_opened",
+            event_type="4003",
             writer_id="someone-else",
             uuid_v7=str(uuid_utils.uuid7()),
             intent="越权",
-            decision="allow",
         )
         with pytest.raises(Exception, match="deny"):
             app.ews.append_event_checked(draft, session)
         actor = list(app.event_store.read_shard(session.writer_id))
-        assert [e.event_type for e in actor] == ["pep_denied"]
+        assert [e.event_type for e in actor] == ["3001"]
         assert not list(app.event_store.read_shard(AUDIT_WRITER_ID))

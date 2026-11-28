@@ -43,7 +43,7 @@ class Chain:
 
     def event(
         self,
-        event_type: str = "route_decision",
+        event_type: str = "0001",
         *,
         uuid: str,
         seq: int | None = None,
@@ -56,7 +56,6 @@ class Chain:
             writer_id=self.writer_id,
             uuid_v7=uuid,
             intent="replay-test",
-            decision="allow",
             prev_hash=self.prev_hash(),
             payload=None,
         )
@@ -66,7 +65,7 @@ class Chain:
 
     def line(
         self,
-        event_type: str = "route_decision",
+        event_type: str = "0001",
         *,
         uuid: str,
         seq: int | None = None,
@@ -183,7 +182,7 @@ class TestIdConflict:
         append(store, "main", line_main)
         # worker-a 用同 uuid 但不同 intent → 不同原始行
         chain_b = Chain("worker-a", wall=1_000)
-        event_b = chain_b.event("route_decision", uuid=uuid1())
+        event_b = chain_b.event("0001", uuid=uuid1())
         event_b_dict = event_b.to_json_dict()
         event_b_dict["intent"] = "conflicting-copy"
         append(store, "worker-a", json.dumps(event_b_dict, ensure_ascii=False))
@@ -201,11 +200,11 @@ class TestIdConflict:
         store = make_store(tmp_path)
         chain = Chain("main", wall=1_000)
         append(store, "main", chain.line(uuid=uuid1()))
-        conflicting = dict(chain.event("route_decision", uuid=uuid2()).to_json_dict())
+        conflicting = dict(chain.event("0001", uuid=uuid2()).to_json_dict())
         conflicting["intent"] = "copy-a"
         append(store, "main", json.dumps(conflicting, ensure_ascii=False))
         chain_b = Chain("worker-a", wall=1_000)
-        event_b = chain_b.event("route_decision", uuid=uuid2())
+        event_b = chain_b.event("0001", uuid=uuid2())
         dict_b = event_b.to_json_dict()
         dict_b["intent"] = "copy-b"
         append(store, "worker-a", json.dumps(dict_b, ensure_ascii=False))

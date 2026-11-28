@@ -29,13 +29,13 @@ class Chain:
     def line(self, uuid: str) -> str:
         event = {
             "schema_version": 1,
-            "event_type": "route_decision",
+            "event_type": "0001",
             "hlc": {"wall_ms": self.wall + self.n, "logical": 0},
             "seq": self.n,
             "writer_id": self.writer_id,
             "uuid_v7": uuid,
             "intent": "tamper-test",
-            "decision": "allow",
+            "decision": None,
             "prev_hash": self.prev_hash(),
             "payload": None,
         }

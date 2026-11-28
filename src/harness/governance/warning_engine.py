@@ -28,9 +28,9 @@ class TruthTableOutcome(StrEnum):
 _RESULT_EVENT_TYPES: Final[dict[TruthTableOutcome, str | None]] = {
     TruthTableOutcome.PASS: None,
     TruthTableOutcome.PENDING: None,
-    TruthTableOutcome.UNVERIFIED: "warning_unverified",
-    TruthTableOutcome.DISSENT: "warning_dissent",
-    TruthTableOutcome.BLOCK: "blocking_triggered",
+    TruthTableOutcome.UNVERIFIED: "2001",
+    TruthTableOutcome.DISSENT: "2002",
+    TruthTableOutcome.BLOCK: "2004",
 }
 
 

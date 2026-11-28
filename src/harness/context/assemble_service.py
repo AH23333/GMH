@@ -24,6 +24,7 @@ from harness.context.token_estimator import TokenEstimator
 from harness.context.view_builder import ViewBuilder
 from harness.protocol.canonical import sha256_hex
 from harness.protocol.decision import AUDIT_EVENT_TYPES
+from harness.protocol.registry import resolve_event_type
 from harness.protocol.event import Event, EventDraft
 from harness.protocol.refs import ContentRef
 from harness.protocol.view import ViewObject
@@ -77,7 +78,10 @@ class AssembleService:
         if budget_chars < 0:
             msg = f"budget_chars 不得为负: {budget_chars}"
             raise ValueError(msg)
-        candidates = self._query.events_excluding_types(tuple(AUDIT_EVENT_TYPES))
+        excluded_codes = tuple(  # A 线 wire=编号串：排除集按注册表解析为同命名空间
+            resolve_event_type(t).code_str for t in AUDIT_EVENT_TYPES
+        )
+        candidates = self._query.events_excluding_types(excluded_codes)
         picked: list[Event] = []
         texts: list[str] = []
         used = 0
@@ -104,11 +108,10 @@ class AssembleService:
             session=session,
         )
         draft = EventDraft(
-            event_type="assemble_select",
+            event_type="0002",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="assemble-context",
-            decision="allow",
             payload={
                 "input_hash": input_hash,
                 "selected_count": len(refs),

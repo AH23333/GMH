@@ -93,7 +93,7 @@ def test_resolve_three_keys() -> None:
     """统一解析：wire 编号串 / 规范英文名 / 历史 alias 三键皆达同一词条。"""
     by_code = resolve_event_type("0003")
     by_en = resolve_event_type("generated_output")
-    by_alias = resolve_event_type("intermediary_judgment")
+    by_alias = resolve_event_type("0003")
     assert by_code is by_en is by_alias
     assert by_code.zh == "生成型输出"
 

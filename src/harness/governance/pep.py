@@ -26,6 +26,7 @@ from typing import Protocol
 from harness.governance.pdp import PDP
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
+from harness.protocol.registry import resolve_event_type
 from harness.protocol.event import EventDraft
 from harness.session import SessionContext
 from harness.substrate.writer_registry import WriterRegistry
@@ -99,7 +100,7 @@ class PEP:
             self._emit_denial(event, session, decision)
         elif decision.result == "approval_required":
             self._emit(
-                "approval_required",
+                "3002",
                 {
                     "session_id": session.session_id,
                     "actor": session.writer_id,
@@ -119,8 +120,16 @@ class PEP:
         payload: dict[str, JSONValue],
         session: SessionContext,
     ) -> None:
-        """审计事件出口：仅 AUDIT_EVENT_TYPES（架构 7.2 WL2，白名单外抛）。"""
-        if event_type not in AUDIT_EVENT_TYPES:
+        """审计事件出口：仅 AUDIT_EVENT_TYPES（架构 7.2 WL2，白名单外抛）。
+
+        event_type 接受三键（编号串/规范名/alias）——统一 resolve 后按规范名过
+        白名单并下发（A 线 wire=编号串，出口处规范化一次）。"""
+        try:
+            canonical_en = resolve_event_type(event_type).en
+        except KeyError as exc:
+            msg = f"白名单外事件 {event_type!r} 不得跳过 PEP（架构 7.2 WL2）"
+            raise ValueError(msg) from exc
+        if canonical_en not in AUDIT_EVENT_TYPES:
             msg = f"白名单外事件 {event_type!r} 不得跳过 PEP（架构 7.2 WL2）"
             raise ValueError(msg)
         sink = self._audit_sink
@@ -130,7 +139,7 @@ class PEP:
                 "拒绝零审计拒绝路径（架构 v5.2 H3）"
             )
             raise RuntimeError(msg)
-        sink.append_event_audit(event_type, payload, session)
+        sink.append_event_audit(canonical_en, payload, session)
 
     def _check_approval_ref(
         self, event: EventDraft, session: SessionContext
@@ -167,7 +176,7 @@ class PEP:
         self, event: EventDraft, session: SessionContext, decision: Decision
     ) -> None:
         self._emit(
-            "pep_denied",
+            "3001",
             {
                 "session_id": session.session_id,
                 "actor": session.writer_id,

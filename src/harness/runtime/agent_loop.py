@@ -190,11 +190,10 @@ class AgentLoop:
         )
         call_uuid = str(uuid_utils.uuid7())
         call_draft = EventDraft(
-            event_type="tool_call",
+            event_type="4008",
             writer_id=session.writer_id,
             uuid_v7=call_uuid,
             intent="tool:" + tool_name,
-            decision="allow",
             output_kind="tool_call",
             call_id=call_uuid,
             payload={"tool_name": tool_name, "arguments": args},

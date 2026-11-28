@@ -61,11 +61,10 @@ class ToolDispatcher:
                 is_error = True
         ref = self._ews.persist_content(result_text.encode("utf-8"), "text", session)
         return EventDraft(
-            event_type="tool_result",
+            event_type="4009",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="tool:" + str(tool_name),
-            decision="allow",
             output_kind="tool_result",
             call_id=call.uuid_v7,
             payload={"tool_name": str(tool_name), "is_error": is_error},

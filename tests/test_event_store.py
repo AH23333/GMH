@@ -37,7 +37,7 @@ class Chain:
 
     def line(
         self,
-        event_type: str = "route_decision",
+        event_type: str = "0001",
         *,
         seq: int | None = None,
         uuid: str | None = None,
@@ -51,7 +51,6 @@ class Chain:
             writer_id=self.writer_id if writer_id is None else writer_id,
             uuid_v7=str(uuid_utils.uuid7()) if uuid is None else uuid,
             intent="test",
-            decision="allow",
             prev_hash=self.prev_hash(),
             payload=payload,
         )
@@ -69,7 +68,7 @@ class TestAppendAndRead:
         """存原文：落盘字节 = 行原文 + LF，一字不差（JCS 只做哈希输入）。"""
         store = JsonlEventStore(tmp_path)
         chain = Chain()
-        line = chain.line("unit_opened", payload={"unit_id": "u1"})
+        line = chain.line("4003", payload={"unit_id": "u1"})
         uuid, seq = store.append_shard("main", line)
         assert (uuid, seq) == (chain.prev_dict["uuid_v7"], 0)  # type: ignore[index]
         assert shard_file(tmp_path).read_bytes() == line.encode("utf-8") + b"\n"
@@ -77,10 +76,10 @@ class TestAppendAndRead:
     def test_read_back_event_fields(self, tmp_path: Path) -> None:
         store = JsonlEventStore(tmp_path)
         chain = Chain()
-        store.append_shard("main", chain.line("unit_opened", payload={"unit_id": "u1"}))
-        store.append_shard("main", chain.line("unit_closed", payload={"unit_id": "u1"}))
+        store.append_shard("main", chain.line("4003", payload={"unit_id": "u1"}))
+        store.append_shard("main", chain.line("4004", payload={"unit_id": "u1"}))
         events = list(store.read_shard("main"))
-        assert [e.event_type for e in events] == ["unit_opened", "unit_closed"]
+        assert [e.event_type for e in events] == ["4003", "4004"]
         assert [e.seq for e in events] == [0, 1]
         assert events[0].payload == {"unit_id": "u1"}
         assert list(store.iter_lines("main")) == [
@@ -92,7 +91,7 @@ class TestAppendAndRead:
         store = JsonlEventStore(tmp_path)
         chain = Chain()
         note = "中文①—治理语料"
-        line = chain.line("route_decision", payload={"note": note})
+        line = chain.line("0001", payload={"note": note})
         store.append_shard("main", line)
         raw = shard_file(tmp_path).read_bytes()
         assert note.encode("utf-8") in raw
@@ -105,13 +104,12 @@ class TestAppendAndRead:
         store = JsonlEventStore(tmp_path)
         uuid = str(uuid_utils.uuid7())
         event = GeneratedEvent(
-            event_type="tool_call",
+            event_type="4008",
             hlc=HLC(WALL, 0),
             seq=0,
             writer_id="main",
             uuid_v7=uuid,
             intent="test",
-            decision="allow",
             prev_hash=GENESIS_PREV_HASH,
             output_kind="tool_call",
             call_id=uuid,
@@ -253,7 +251,7 @@ class TestLineFormat:
             "writer_id": "main",
             "uuid_v7": str(uuid_utils.uuid7()),
             "intent": "t",
-            "decision": "allow",
+            "decision": None,
             "prev_hash": GENESIS_PREV_HASH,
         }
         with pytest.raises(MalformedLineError, match="未登记"):

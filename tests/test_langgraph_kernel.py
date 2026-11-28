@@ -44,11 +44,10 @@ class StubModelPort:
         self.calls += 1
         ref = self._content.put(text.encode("utf-8"), "text")
         return EventDraft(
-            event_type="generated_output",
+            event_type="0003",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",
-            decision="allow",
             output_kind="text",
             input_hash=input_hash,
             model="stub-model",
@@ -119,7 +118,7 @@ class TestP17Checkpoint:
             {"configurable": {"thread_id": session.session_id}},
         )
         assert final["judgment_uuid"] != ""
-        assert len(app.query.events_of_type("generated_output")) == 1
+        assert len(app.query.events_of_type("0003")) == 1
 
 
 class TestImportIsolation:

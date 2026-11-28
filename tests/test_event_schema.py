@@ -22,13 +22,13 @@ ZERO_HASH = "0" * 64
 def det_raw(**overrides) -> dict:
     base: dict = {
         "schema_version": CURRENT_VERSION,
-        "event_type": "route_decision",
+        "event_type": "0001",
         "hlc": {"wall_ms": 100, "logical": 0},
         "seq": 1,
         "writer_id": "main",
         "uuid_v7": UUID_A,
         "intent": "test-intent",
-        "decision": "rule-x",
+        "decision": None,
         "prev_hash": ZERO_HASH,
         "causal_parent_hlc": None,
         "approval_ref": None,
@@ -46,13 +46,13 @@ def det_raw(**overrides) -> dict:
 def gen_raw(**overrides) -> dict:
     base: dict = {
         "schema_version": CURRENT_VERSION,
-        "event_type": "worker_report",
+        "event_type": "4011",
         "hlc": {"wall_ms": 100, "logical": 0},
         "seq": 1,
         "writer_id": "worker-1",
         "uuid_v7": UUID_B,
         "intent": "report",
-        "decision": "summary-of-judgment",
+        "decision": None,
         "prev_hash": ZERO_HASH,
         "causal_parent_hlc": {"wall_ms": 90, "logical": 3},
         "approval_ref": None,
@@ -109,30 +109,30 @@ def test_deterministic_output_kind_must_be_record() -> None:
 
 def test_deterministic_forbids_output_hash_except_tool_result() -> None:
     with pytest.raises(ValidationError, match="tool_result"):
-        Event(**det_raw(event_type="warning_unverified", output_hash="a" * 64))
+        Event(**det_raw(event_type="2001", output_hash="a" * 64))
 
 
 def test_tool_result_requires_call_id_and_output_hash() -> None:
     with pytest.raises(ValidationError, match="call_id"):
-        Event(**det_raw(event_type="tool_result", output_kind="tool_result", output_hash="a" * 64))
+        Event(**det_raw(event_type="4009", output_kind="tool_result", output_hash="a" * 64))
     with pytest.raises(ValidationError, match="output_hash"):
-        Event(**det_raw(event_type="tool_result", output_kind="tool_result", call_id=UUID_A))
-    ok = Event(**det_raw(event_type="tool_result", output_kind="tool_result",
+        Event(**det_raw(event_type="4009", output_kind="tool_result", call_id=UUID_A))
+    ok = Event(**det_raw(event_type="4009", output_kind="tool_result",
                          call_id=UUID_A, output_hash="a" * 64))
     assert ok.output_kind == "tool_result"
 
 
 def test_tool_result_output_kind_must_be_tool_result() -> None:
     with pytest.raises(ValidationError, match="output_kind 必须为 tool_result"):
-        Event(**det_raw(event_type="tool_result", call_id=UUID_A, output_hash="a" * 64,
+        Event(**det_raw(event_type="4009", call_id=UUID_A, output_hash="a" * 64,
                         output_kind="record"))
 
 
 def test_handoff_requires_call_id() -> None:
-    with pytest.raises(ValidationError, match="handoff"):
-        Event(**det_raw(event_type="handoff"))
-    ok = Event(**det_raw(event_type="handoff", call_id=UUID_A))
-    assert ok.event_type == "handoff"
+    with pytest.raises(ValidationError, match="handoff 必有非空 call_id"):
+        Event(**det_raw(event_type="4010"))
+    ok = Event(**det_raw(event_type="4010", call_id=UUID_A))
+    assert ok.event_type == "4010"
 
 
 def test_non_tool_event_call_id_must_be_empty() -> None:
@@ -142,7 +142,7 @@ def test_non_tool_event_call_id_must_be_empty() -> None:
 
 def test_tool_call_call_id_equals_own_uuid() -> None:
     ok = GeneratedEvent(**gen_raw(
-        event_type="tool_call",
+        event_type="4008",
         writer_id="main",
         uuid_v7=UUID_A,
         output_kind="tool_call",
@@ -152,7 +152,7 @@ def test_tool_call_call_id_equals_own_uuid() -> None:
     assert ok.call_id == UUID_A
     with pytest.raises(ValidationError, match="uuid_v7"):
         GeneratedEvent(**gen_raw(
-            event_type="tool_call",
+            event_type="4008",
             writer_id="main",
             uuid_v7=UUID_A,
             output_kind="tool_call",
@@ -166,9 +166,9 @@ def test_tool_call_output_kind_must_be_tool_call() -> None:
 
     生成型分支只查 != record 时，tool_call 可带 output_kind="text" 落盘。
     """
-    with pytest.raises(ValidationError, match="tool_call"):
+    with pytest.raises(ValidationError, match="output_kind 必须为 tool_call"):
         GeneratedEvent(**gen_raw(
-            event_type="tool_call",
+            event_type="4008",
             writer_id="main",
             uuid_v7=UUID_A,
             output_kind="text",
@@ -176,7 +176,7 @@ def test_tool_call_output_kind_must_be_tool_call() -> None:
             payload=None,
         ))
     ok = GeneratedEvent(**gen_raw(
-        event_type="tool_call",
+        event_type="4008",
         writer_id="main",
         uuid_v7=UUID_A,
         output_kind="tool_call",
@@ -196,13 +196,13 @@ def test_generated_non_tool_event_call_id_must_be_empty() -> None:
 
 def test_generated_type_requires_generated_event_class() -> None:
     with pytest.raises(ValidationError, match="GeneratedEvent"):
-        Event(**det_raw(event_type="worker_report", output_kind="text"))
+        Event(**det_raw(event_type="4011", output_kind="text"))
 
 
 def test_deterministic_type_rejects_generated_event_class() -> None:
     with pytest.raises(ValidationError, match="确定型"):
         GeneratedEvent(**gen_raw(
-            event_type="route_decision",
+            event_type="0001",
             output_kind="record",
             payload=None,
             input_hash="1" * 64,
@@ -220,7 +220,7 @@ def test_generated_four_hashes_required() -> None:
             GeneratedEvent(**missing)
 
 
-def test_generated_output_kind_must_not_be_record() -> None:
+def test_0003_kind_must_not_be_record() -> None:
     with pytest.raises(ValidationError, match="record"):
         GeneratedEvent(**gen_raw(output_kind="record"))
 
@@ -262,7 +262,7 @@ def test_refuse_newer_schema_version() -> None:
         upcast_line({"schema_version": 0})
     with pytest.raises(SchemaVersionError):
         upcast_line({})
-    assert upcast_line({"schema_version": 1}) == {"schema_version": 1}
+    assert upcast_line({"schema_version": 1})["schema_version"] == CURRENT_VERSION
 
 
 def test_event_draft_validates_event_type() -> None:
@@ -272,13 +272,11 @@ def test_event_draft_validates_event_type() -> None:
             writer_id="main",
             uuid_v7=UUID_A,
             intent="i",
-            decision="d",
         )
     draft = EventDraft(
-        event_type="route_decision",
+        event_type="0001",
         writer_id="main",
         uuid_v7=UUID_A,
         intent="i",
-        decision="d",
     )
     assert draft.output_kind is None  # 由写入服务按注册表 kind 定默认

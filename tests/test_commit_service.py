@@ -42,7 +42,7 @@ def _init(tmp_path: Path) -> Path:
     return repo
 
 
-def _append(repo: Path, event_type: str = "unit_opened") -> None:
+def _append(repo: Path, event_type: str = "4003") -> None:
     app = bootstrap(repo)
     session = new_session(app)
     draft = EventDraft(
@@ -50,7 +50,6 @@ def _append(repo: Path, event_type: str = "unit_opened") -> None:
         writer_id=session.writer_id,
         uuid_v7=_uuid(),
         intent="test",
-        decision="allow",
     )
     app.ews.append(draft, session)
 
@@ -64,11 +63,10 @@ def _append_tool_call(repo: Path) -> None:
     session = new_session(app)
     event_uuid = _uuid()
     draft = EventDraft(
-        event_type="tool_call",
+        event_type="4008",
         writer_id=session.writer_id,
         uuid_v7=event_uuid,
         intent="invoke-tool",
-        decision="allow",
         output_kind="tool_call",
         call_id=event_uuid,
         model="test-model",
@@ -180,7 +178,7 @@ class TestCommitService:
         _append(repo)
         svc, port = _svc(repo)
         svc.commit("第一次")
-        _append(repo, "unit_closed")
+        _append(repo, "4004")
         receipt = svc.commit("第二次")
         assert receipt.event_seq == 1
         assert receipt.event_count == 1
@@ -237,7 +235,7 @@ class TestCommitService:
         assert isinstance(receipt, CommitReceipt)
         assert commit_and_record(app, session, "无新事件") is None
         events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in events][-1] == "commit_rejected"
+        assert [e.event_type for e in events][-1] == "3006"
 
     def test_protocol_shape(self) -> None:
         """GitPort / CommitService 结构化协议（isinstance 不用于运行时判定）。"""
@@ -269,7 +267,7 @@ class TestCliCommit:
         app = bootstrap(repo)
         session = new_session(app)
         events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in events] == ["commit_rejected"]
+        assert [e.event_type for e in events] == ["3006"]
         assert events[0].payload is not None
         assert isinstance(events[0].payload.get("reason"), str)
         assert events[0].payload["reason"]
@@ -287,6 +285,6 @@ class TestCliCommit:
         app = bootstrap(repo)
         session = new_session(app)
         events = list(app.event_store.read_shard(AUDIT_WRITER_ID))
-        assert [e.event_type for e in events][-1] == "commit_rejected"
+        assert [e.event_type for e in events][-1] == "3006"
         # 会话分片保持干净（LF-02：审计不落被治理者分片）
         assert list(app.event_store.read_shard(session.writer_id))

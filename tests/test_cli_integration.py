@@ -47,7 +47,7 @@ class TestAppend:
         code = main(
             [
                 "append",
-                "unit_opened",
+                "4003",
                 str(repo),
                 "--payload",
                 json.dumps({"budget_tokens": 4096}),
@@ -55,26 +55,26 @@ class TestAppend:
         )
         assert code == 0
         out = capsys.readouterr().out
-        assert "unit_opened" in out
+        assert "4003" in out
         # 读回：checked 路径落盘，payload 原样
         app = bootstrap(repo)
         session = new_session(app)
         events = list(app.event_store.read_shard(session.writer_id))
-        assert [e.event_type for e in events] == ["unit_opened"]
+        assert [e.event_type for e in events] == ["4003"]
         assert events[0].payload == {"budget_tokens": 4096}
         assert events[0].intent == "cli-append"
 
     def test_user_override_appendable(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "user_override", str(repo)]) == 0
+        assert main(["append", "2005", str(repo)]) == 0
         app = bootstrap(repo)
         session = new_session(app)
         events = list(app.event_store.read_shard(SYSTEM_WRITER_ID))
-        assert [e.event_type for e in events] == ["user_override"]  # A7：2005=编排●→orchestrator
+        assert [e.event_type for e in events] == ["2005"]  # A7：2005=编排●→orchestrator
 
     def test_custom_intent(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "unit_closed", str(repo), "--intent", "wrap-up"]) == 0
+        assert main(["append", "4004", str(repo), "--intent", "wrap-up"]) == 0
         app = bootstrap(repo)
         session = new_session(app)
         events = list(app.event_store.read_shard(session.writer_id))
@@ -82,7 +82,7 @@ class TestAppend:
 
     def test_audit_type_rejected_fail_closed(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        code = main(["append", "pep_denied", str(repo)])
+        code = main(["append", "3001", str(repo)])
         assert code == 2
         app = bootstrap(repo)
         session = new_session(app)
@@ -90,16 +90,16 @@ class TestAppend:
 
     def test_call_id_paired_type_rejected(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "tool_call", str(repo)]) == 2
-        assert main(["append", "tool_result", str(repo)]) == 2
-        assert main(["append", "handoff", str(repo)]) == 2
+        assert main(["append", "4008", str(repo)]) == 2
+        assert main(["append", "4009", str(repo)]) == 2
+        assert main(["append", "4010", str(repo)]) == 2
         app = bootstrap(repo)
         session = new_session(app)
         assert not list(app.event_store.read_shard(session.writer_id))
 
     def test_generated_type_rejected(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "generated_output", str(repo)]) == 2
+        assert main(["append", "0003", str(repo)]) == 2
         app = bootstrap(repo)
         session = new_session(app)
         assert not list(app.event_store.read_shard(session.writer_id))
@@ -111,24 +111,24 @@ class TestAppend:
     def test_system_event_types_rejected(self, tmp_path: Path) -> None:
         """系统路径事件（assemble_select 是 P1 载体）CLI 不得手落。"""
         repo = _init(tmp_path)
-        assert main(["append", "assemble_select", str(repo)]) == 2
+        assert main(["append", "0002", str(repo)]) == 2
 
     def test_bad_payload_json_rejected(self, tmp_path: Path) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "unit_opened", str(repo), "--payload", "{not-json"]) == 2
+        assert main(["append", "4003", str(repo), "--payload", "{not-json"]) == 2
         app = bootstrap(repo)
         session = new_session(app)
         assert not list(app.event_store.read_shard(session.writer_id))
 
     def test_requires_initialized_repo(self, tmp_path: Path) -> None:
-        assert main(["append", "unit_opened", str(tmp_path / "nope")]) == 2
+        assert main(["append", "4003", str(tmp_path / "nope")]) == 2
 
 
 class TestAssemble:
     def test_reports_projection(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repo = _init(tmp_path)
-        main(["append", "unit_opened", str(repo)])
-        main(["append", "user_override", str(repo)])
+        main(["append", "4003", str(repo)])
+        main(["append", "2005", str(repo)])
         code = main(["assemble", str(repo)])
         assert code == 0
         out = capsys.readouterr().out
@@ -141,7 +141,7 @@ class TestAssemble:
     ) -> None:
         """每次 CLI 装配落自己的 assemble_select（P1），input_hash 随事件流前进而不同。"""
         repo = _init(tmp_path)
-        main(["append", "unit_opened", str(repo)])
+        main(["append", "4003", str(repo)])
         hashes: list[str] = []
         for _ in range(2):
             capsys.readouterr()
@@ -154,13 +154,13 @@ class TestAssemble:
         selects = [
             e
             for e in app.event_store.read_shard(session.writer_id)
-            if e.event_type == "assemble_select"
+            if e.event_type == "0002"
         ]
         assert len(selects) == 2
 
     def test_budget_flag_accepted(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repo = _init(tmp_path)
-        assert main(["append", "unit_opened", str(repo)]) == 0
+        assert main(["append", "4003", str(repo)]) == 0
         assert main(["assemble", str(repo), "--budget", "1"]) == 0
         out = capsys.readouterr().out
         assert "input_hash" in out

@@ -71,11 +71,10 @@ class TestPersistContent:
         # 事件行：source_path=events/main.jsonl → 白名单命中 → 原样落盘
         app.ews.append_event_checked(
             EventDraft(
-                event_type="unit_opened",
+                event_type="4003",
                 writer_id=session.writer_id,
                 uuid_v7=str(uuid_utils.uuid7()),
                 intent=f"note {SECRET}",
-                decision="allow",
             ),
             session,
         )
@@ -118,11 +117,10 @@ class TestModelOutputRedacted:
         # 两事件 + 装配 → 真视图（适配器渲染读经 EWS.read_content）
         app.ews.append_event_checked(
             EventDraft(
-                event_type="route_decision",
+                event_type="0001",
                 writer_id=session.writer_id,
                 uuid_v7=str(uuid_utils.uuid7()),
                 intent="q1",
-                decision="allow",
             ),
             session,
         )
@@ -163,11 +161,10 @@ class TestToolResultRedacted:
         call_uuid = str(uuid_utils.uuid7())
         app.ews.append_event_checked(
             EventDraft(
-                event_type="tool_call",
+                event_type="4008",
                 writer_id=session.writer_id,
                 uuid_v7=call_uuid,
                 intent="tool:leak",
-                decision="allow",
                 output_kind="tool_call",
                 call_id=call_uuid,
                 payload={"tool_name": "leak", "arguments": {}},
@@ -200,11 +197,10 @@ class _StubModelPort:
         self.calls += 1
         ref = self._ews.persist_content(text.encode("utf-8"), "text", session)  # type: ignore[attr-defined]
         return EventDraft(
-            event_type="generated_output",
+            event_type="0003",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",
-            decision="allow",
             output_kind="text",
             input_hash=input_hash,
             model="stub-model",
@@ -232,7 +228,7 @@ class TestToolInstructionRedacted:
         )
         loop.run_turn(10_000, session)
         call = next(
-            e for e in app.query.ordered_events() if e.event_type == "tool_call"
+            e for e in app.query.ordered_events() if e.event_type == "4008"
         )
         stored = _ref_text(app, call.output_hash or "")
         assert SECRET not in stored

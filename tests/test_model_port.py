@@ -91,11 +91,10 @@ def make_view(tmp_path: Path) -> tuple[Any, str, SessionContext]:
     for i, intent in enumerate(["q1", "q2"]):
         app.ews.append_event_checked(
             EventDraft(
-                event_type="route_decision",
+                event_type="0001",
                 writer_id="main",
                 uuid_v7=f"01936b0a-7c00-7000-8000-{i:012d}",
                 intent=intent,
-                decision="allow",
             ),
             session,
         )
@@ -140,9 +139,9 @@ class TestApiModelAdapter:
         assert messages[0]["content"] == SYSTEM_PROMPT
         assert messages[1]["role"] == "user"
         user_text = str(messages[1]["content"])
-        assert "route_decision#" in user_text
-        assert ": q1 | allow" in user_text
-        assert ": q2 | allow" in user_text
+        assert "0001#" in user_text
+        assert ": q1 | None" in user_text
+        assert ": q2 | None" in user_text
 
     def test_generated_draft_four_hash(self, tmp_path: Path) -> None:
         """生成型 draft 四元齐（缺一 EWS 物化当场抛，唯一入口看护）。"""
@@ -150,7 +149,7 @@ class TestApiModelAdapter:
         adapter = make_api_adapter(app, _FakeClient())
         draft = adapter.invoke(input_hash, session)
         assert isinstance(draft, EventDraft)
-        assert draft.event_type == "generated_output"
+        assert draft.event_type == "0003"
         assert draft.input_hash == input_hash
         assert draft.model == MODEL_NAME
         assert draft.prompt_version == PROMPT_VERSION
@@ -182,7 +181,7 @@ class TestApiModelAdapter:
         adapter = make_api_adapter(app, _FakeClient())
         draft = adapter.invoke(input_hash, session)
         app.ews.append_event_checked(draft, session)
-        events = app.query.events_of_type("generated_output")
+        events = app.query.events_of_type("0003")
         assert len(events) == 1
         event = events[0]
         assert event.output_kind == "text"
@@ -235,7 +234,7 @@ class TestHumanModelAdapter:
         draft = self.make_human(app).invoke(input_hash, session)
         assert draft.model == "human"
         assert draft.prompt_version == "manual"
-        assert draft.event_type == "generated_output"
+        assert draft.event_type == "0003"
         assert draft.input_hash == input_hash
 
     def test_human_content_in_object_store(self, tmp_path: Path) -> None:
@@ -248,7 +247,7 @@ class TestHumanModelAdapter:
         app, input_hash, session = make_view(tmp_path)
         draft = self.make_human(app).invoke(input_hash, session)
         app.ews.append_event_checked(draft, session)
-        assert len(app.query.events_of_type("generated_output")) == 1
+        assert len(app.query.events_of_type("0003")) == 1
 
 
 class TestConstants:

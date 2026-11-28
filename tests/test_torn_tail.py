@@ -68,13 +68,12 @@ def test_d1_recovery_close_loop(tmp_path: Path) -> None:
     events = list(store.read_shard(WRITER))
     prev = events[-1]
     recovered = Event(
-        event_type="torn_tail_recovered",
+        event_type="4007",
         hlc=HLC(prev.hlc.wall_ms + 1, 0),
         seq=store.next_seq(WRITER),
         writer_id=WRITER,
         uuid_v7="01936b0a-7c00-7000-8000-0000000000f1",
         intent="d1-recovery",
-        decision="allow",
         prev_hash=jcs_sha256_hex(prev.to_json_dict()),
         payload={"discarded_bytes": discarded},
     )

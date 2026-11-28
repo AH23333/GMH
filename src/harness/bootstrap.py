@@ -214,7 +214,7 @@ def commit_and_record(
     try:
         return app.commit_service.commit(subject)
     except CommitRejectedError as err:
-        app.ews.append_event_audit("commit_rejected", {"reason": str(err)}, session)
+        app.ews.append_event_audit("3006", {"reason": str(err)}, session)
         return None
 
 
@@ -243,11 +243,10 @@ def recover_torn_tails(app: App, session: SessionContext) -> int:
         recovered += discarded
         app.ews.append_event_checked(
             EventDraft(
-                event_type="torn_tail_recovered",
+                event_type="4007",
                 writer_id=session.writer_id,
                 uuid_v7=str(uuid_utils.uuid7()),
                 intent="d1-recovery",
-                decision="allow",
                 payload={
                     "writer_id": writer_id,
                     "discarded_bytes": discarded,
@@ -268,16 +267,16 @@ def record_replay_findings(
     """
     result = app.replay.replay()
     recorded_3004 = {
-        _payload_uuid(event) for event in result.events if event.event_type == "duplicate_detected"
+        _payload_uuid(event) for event in result.events if event.event_type == "3004"
     }
     recorded_3005 = {
-        _payload_uuid(event) for event in result.events if event.event_type == "id_conflict"
+        _payload_uuid(event) for event in result.events if event.event_type == "3005"
     }
     for dup in result.duplicates:
         if dup.uuid_v7 in recorded_3004:
             continue
         app.ews.append_event_audit(
-            "duplicate_detected",
+            "3004",
             {
                 "uuid_v7": dup.uuid_v7,
                 "content_hash": dup.content_hash,
@@ -292,7 +291,7 @@ def record_replay_findings(
         if conflict.uuid_v7 in recorded_3005:
             continue
         app.ews.append_event_audit(
-            "id_conflict",
+            "3005",
             {
                 "uuid_v7": conflict.uuid_v7,
                 "copies": [
@@ -337,7 +336,7 @@ def make_grant_lookup(event_store: JsonlEventStore) -> GrantLookupImpl:
         consumed = False
         for writer_id in event_store.writer_ids():
             for event in event_store.read_shard(writer_id):
-                if event.uuid_v7 == granted_id and event.event_type == "approval_granted":
+                if event.uuid_v7 == granted_id and event.event_type == "3003":
                     granted = True
                 ref = event.approval_ref
                 if (
@@ -380,13 +379,13 @@ def grant_approval(
       否则 ValueError（伪造/漂移的批准请求不落任何事件）。
     """
     required = find_event(app, required_uuid)
-    if required is None or required.event_type != "approval_required":
+    if required is None or required.event_type != "3002":
         msg = f"未找到 approval_required 事件 {required_uuid!r}（fail-closed）"
         raise ValueError(msg)
     if approved:
         original_uuid = _payload_str(required, "event_uuid_v7")
         receipt = app.ews.append_event_audit(
-            "approval_granted",
+            "3003",
             {
                 "approval_required_uuid": required_uuid,
                 "session_id": session.session_id,
@@ -400,7 +399,7 @@ def grant_approval(
             granted_id=receipt.affected_event_ids[0],
         )
     app.ews.append_event_audit(
-        "approval_denied",
+        "3013",
         {
             "approval_required_uuid": required_uuid,
             "session_id": session.session_id,
@@ -422,7 +421,7 @@ def detect_approval_gaps(app: App) -> tuple[ApprovalGap, ...]:
     granted_events: dict[str, Event] = {}
     consumed: set[str] = set()
     for event in result.events:
-        if event.event_type == "approval_granted":
+        if event.event_type == "3003":
             granted_events[event.uuid_v7] = event
     for event in result.events:
         ref = event.approval_ref

@@ -54,11 +54,10 @@ class StubModelPort:
         self.calls += 1
         ref = self._content.put(text.encode("utf-8"), "text")
         return EventDraft(
-            event_type="generated_output",
+            event_type="0003",
             writer_id=session.writer_id,
             uuid_v7=str(uuid_utils.uuid7()),
             intent="respond",
-            decision="allow",
             output_kind="text",
             input_hash=input_hash,
             model="stub-model",
@@ -101,13 +100,13 @@ def event_types(app: Any) -> list[str]:
 
 class TestSingleTurn:
     def test_p1_assemble_select_precedes_judgment(self, tmp_path: Path) -> None:
-        """P1：assemble_select 先于 generated_output 落盘。"""
+        """P1：assemble_select 先于 0003 落盘。"""
         app, loop, session = make_loop(tmp_path, ["最终裁决：一切正常"])
         loop.run_turn(10_000, session)
         types = event_types(app)
-        assert "assemble_select" in types
-        assert "generated_output" in types
-        assert types.index("assemble_select") < types.index("generated_output")
+        assert "0002" in types
+        assert "0003" in types
+        assert types.index("0002") < types.index("0003")
 
     def test_text_only_turn_no_tool_events(self, tmp_path: Path) -> None:
         """纯文本输出：无 tool_call / tool_result，tool_rounds=0。"""
@@ -116,8 +115,8 @@ class TestSingleTurn:
         assert isinstance(outcome, TurnOutcome)
         assert outcome.tool_rounds == 0
         types = event_types(app)
-        assert "tool_call" not in types
-        assert "tool_result" not in types
+        assert "4008" not in types
+        assert "4009" not in types
 
     def test_outcome_judgment_uuid_is_real_event(self, tmp_path: Path) -> None:
         """TurnOutcome.judgment_uuid 指向事件流中真实事件。"""
@@ -132,10 +131,10 @@ class TestSingleTurn:
         loop.run_turn(10_000, session)
         for event in app.query.ordered_events():
             if event.event_type in (
-                "assemble_select",
-                "generated_output",
-                "tool_call",
-                "tool_result",
+                "0002",
+                "0003",
+                "4008",
+                "4009",
             ):
                 assert event.writer_id == session.writer_id
 
@@ -146,8 +145,8 @@ class TestToolRound:
         app, loop, session = make_loop(tmp_path, [TOOL_INSTRUCTION, "完成"])
         outcome = loop.run_turn(10_000, session)
         assert outcome.tool_rounds == 1
-        calls = app.query.events_of_type("tool_call")
-        results = app.query.events_of_type("tool_result")
+        calls = app.query.events_of_type("4008")
+        results = app.query.events_of_type("4009")
         assert len(calls) == 1
         assert len(results) == 1
         assert results[0].call_id == calls[0].uuid_v7
@@ -157,14 +156,14 @@ class TestToolRound:
         """工具结果进下一轮装配上下文（下一模型调用的视图含 tool_result 行）。"""
         app, loop, session = make_loop(tmp_path, [TOOL_INSTRUCTION, "完成"])
         loop.run_turn(10_000, session)
-        selects = app.query.events_of_type("assemble_select")
+        selects = app.query.events_of_type("0002")
         assert len(selects) == 2  # 两轮装配：工具轮后重装配
 
     def test_tool_then_final_judgment(self, tmp_path: Path) -> None:
         """指令 → 工具 → 重装配 → 纯文本收束：最终 judgment 是文本裁决。"""
         app, loop, session = make_loop(tmp_path, [TOOL_INSTRUCTION, "工具完成，收束"])
         outcome = loop.run_turn(10_000, session)
-        judgments = app.query.events_of_type("generated_output")
+        judgments = app.query.events_of_type("0003")
         assert len(judgments) == 2
         final = judgments[-1]
         assert outcome.judgment_uuid == final.uuid_v7
@@ -176,8 +175,8 @@ class TestToolRound:
         )
         outcome = loop.run_turn(10_000, session)
         assert outcome.tool_rounds == 2
-        assert len(app.query.events_of_type("tool_call")) == 2
-        assert len(app.query.events_of_type("tool_result")) == 2
+        assert len(app.query.events_of_type("4008")) == 2
+        assert len(app.query.events_of_type("4009")) == 2
 
     def test_tool_error_result_feed_back_loop(self, tmp_path: Path) -> None:
         """工具 is_error 结果照常落盘喂回（未知工具→error 文本→下一轮装配）。"""
@@ -187,7 +186,7 @@ class TestToolRound:
         )
         outcome = loop.run_turn(10_000, session)
         assert outcome.tool_rounds == 1
-        results = app.query.events_of_type("tool_result")
+        results = app.query.events_of_type("4009")
         assert len(results) == 1
         assert results[0].payload is not None
         assert results[0].payload["is_error"] is True
@@ -282,11 +281,10 @@ class TestModelRetry:
                     raise ValueError(msg)
                 ref = self._content.put("重试后真实裁决".encode(), "text")
                 return EventDraft(
-                    event_type="generated_output",
+                    event_type="0003",
                     writer_id=session.writer_id,
                     uuid_v7=str(uuid_utils.uuid7()),
                     intent="respond",
-                    decision="allow",
                     output_kind="text",
                     input_hash=input_hash,
                     model="stub-model",
@@ -297,7 +295,7 @@ class TestModelRetry:
         app, loop, session = self.make_flaky_loop(tmp_path, FlakyModelPort)
         outcome = loop.run_turn(10_000, session)
         assert outcome.judgment_uuid != ""
-        assert len(app.query.events_of_type("generated_output")) == 1
+        assert len(app.query.events_of_type("0003")) == 1
 
     def test_retry_exhausted_raises(self, tmp_path: Path) -> None:
         """持续形态错：重试一次耗尽后 ValueError 冒出（不无限重试）。"""
