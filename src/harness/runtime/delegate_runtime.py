@@ -263,6 +263,40 @@ class DelegateRuntime:
         self._require_state(delegation_id, {DelegationState.REPORTED}, C_BATCH_CLOSED)
         return self._emit(C_BATCH_CLOSED, session, delegation_id)
 
+    # --- 请求输入应答环与修订/介入（C2：边7/8/9/10）---
+
+    def await_input(self, delegation_id: str, missing: str, why: str,
+                    session: SessionContext) -> str:
+        """边9：4021 请求输入（worker 缺输入自落；不暂停监管不延期超时）→ 等待输入。"""
+        self._require_state(delegation_id, {DelegationState.ACTIVE}, C_AWAIT_INPUT)
+        return self._emit(C_AWAIT_INPUT, session, delegation_id,
+                          {"missing": missing, "why": why})
+
+    def amend(self, delegation_id: str, taskbook_ref: str,
+              session: SessionContext) -> str:
+        """边7/边10：4013 修订（生效自循环）或作答（等待输入→生效）——
+        输入随新任务书（修订内容经引用到达）。"""
+        self._require_state(
+            delegation_id,
+            {DelegationState.ACTIVE, DelegationState.AWAITING_INPUT},
+            C_AMEND,
+        )
+        if not self._taskbook_exists(taskbook_ref):
+            msg = f"任务书未入对象库：{taskbook_ref!r}（修订/作答内容经引用到达）"
+            raise ValueError(msg)
+        return self._emit(C_AMEND, session, delegation_id,
+                          {"taskbook_ref": taskbook_ref})
+
+    def inject(self, delegation_id: str, instruction: str,
+               session: SessionContext) -> str:
+        """边8：4018 介入（落账=目标角色；对任何角色可用）→ 生效自循环。"""
+        self._require_state(delegation_id, {DelegationState.ACTIVE}, "4018")
+        if session.writer_id != self._worker(delegation_id):
+            msg = f"边 4018 落账人=目标角色，实际 {session.writer_id!r}（落账人纪律）"
+            raise ValueError(msg)
+        return self._emit("4018", session, delegation_id,
+                          {"instruction": instruction})
+
     # --- worker 边（C2 请求输入环详述）---
 
     def accept(self, delegation_id: str, session: SessionContext) -> tuple[str, str]:

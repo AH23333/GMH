@@ -263,3 +263,88 @@ def test_mediator_cannot_accept(tmp_path: Path) -> None:
         assert "落账人纪律" in str(err)
     else:
         raise AssertionError("accept 落账人=worker")
+
+
+# ---------- C2：请求输入应答环与修订/介入 ----------
+
+
+def _open_active(h) -> str:
+    did = h.runtime().open(h.seed_taskbook(), WORKER, str(uuid_utils.uuid7()), h.mediator())
+    h.runtime().accept(did, h.worker())
+    return did
+
+
+def test_await_input_loop(tmp_path: Path) -> None:
+    """边9→边10 环：worker 缺输入自落 4021 → 中介 4013 作答（输入随新任务书）→ 生效。"""
+    h = Harness(tmp_path)
+    rt = h.runtime()
+    did = _open_active(h)
+    rt.await_input(did, "缺少输入样例", "需求歧义", h.worker())
+    assert rt.state_of(did) == DelegationState.AWAITING_INPUT
+    ref = h.seed_taskbook()
+    rt.amend(did, ref, h.mediator())
+    assert rt.state_of(did) == DelegationState.ACTIVE
+    words = [e.event_type for e in h.query.ordered_events()
+             if e.uuid_v7 == did or (e.payload or {}).get("delegation_id") == did]
+    assert words == ["4010", "4015", "4012", "4021", "4013"]
+
+
+def test_await_input_only_by_worker(tmp_path: Path) -> None:
+    """边9 落账人=worker（缺输入的是被委派方）。"""
+    h = Harness(tmp_path)
+    did = _open_active(h)
+    try:
+        h.runtime().await_input(did, "x", "y", h.mediator())
+    except ValueError as err:
+        assert "落账人纪律" in str(err)
+    else:
+        raise AssertionError("await_input 落账人=worker")
+
+
+def test_amend_stays_active(tmp_path: Path) -> None:
+    """边7：修订=生效自循环（4013，任务书经引用到达）。"""
+    h = Harness(tmp_path)
+    did = _open_active(h)
+    h.runtime().amend(did, h.seed_taskbook(), h.mediator())
+    assert h.runtime().state_of(did) == DelegationState.ACTIVE
+    try:
+        h.runtime().amend(did, "tb-missing", h.mediator())
+    except ValueError as err:
+        assert "任务书未入对象库" in str(err)
+    else:
+        raise AssertionError("修订内容经引用到达（守卫）")
+
+
+def test_amend_only_by_mediator(tmp_path: Path) -> None:
+    """边7/10 落账人=中介（修订是任务级引导）。"""
+    h = Harness(tmp_path)
+    did = _open_active(h)
+    try:
+        h.runtime().amend(did, h.seed_taskbook(), h.worker())
+    except ValueError as err:
+        assert "落账人纪律" in str(err)
+    else:
+        raise AssertionError("amend 落账人=中介")
+
+
+def test_inject_lands_in_target_shard(tmp_path: Path) -> None:
+    """边8：4018 落账=目标角色（worker 分片），生效自循环。"""
+    h = Harness(tmp_path)
+    did = _open_active(h)
+    h.runtime().inject(did, "优先处理边缘用例", h.worker())
+    assert h.runtime().state_of(did) == DelegationState.ACTIVE
+    events = [e for e in h.ews._event_store.read_shard(WORKER)
+              if e.event_type == "4018"]
+    assert events[0].payload["instruction"] == "优先处理边缘用例"
+
+
+def test_inject_rejects_mediator(tmp_path: Path) -> None:
+    """边8 落账人=目标角色（4018 由被介入方落账）。"""
+    h = Harness(tmp_path)
+    did = _open_active(h)
+    try:
+        h.runtime().inject(did, "x", h.mediator())
+    except ValueError as err:
+        assert "落账人纪律" in str(err)
+    else:
+        raise AssertionError("inject 落账人=目标角色")
