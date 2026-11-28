@@ -17,7 +17,7 @@ _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class GitPort(Protocol):
-    """git 提交端口协议（CommitService 依赖注入面）。"""
+    """git 提交端口协议（CommitService 依赖注入面）+ worktree 管理（C4/D31）。"""
 
     def is_git_repo(self) -> bool: ...
 
@@ -26,6 +26,20 @@ class GitPort(Protocol):
     def commit(self, subject: str, trailers: dict[str, str]) -> str: ...
 
     def last_trailers(self) -> dict[str, str] | None: ...
+
+    def worktree_add(self, project_repo: Path, worktree_path: Path,
+                     *, create_branch: str | None = None) -> None: ...
+
+    def worktree_remove(self, project_repo: Path, worktree_path: Path,
+                        *, force: bool = False) -> None: ...
+
+
+def default_worktree_path(harness_root: Path, writer_id: str) -> Path:
+    """D31：worktree 挂载点=`.harness/worktrees/<writer_id>/`（harness 统一根）。
+
+    worker 文件写域=自己的 worktree（file:rw），git 操作归主进程；挂载点在
+    `.harness/` 下整体被产品仓/项目树 gitignore（运行态不入任何账）。"""
+    return Path(harness_root) / ".harness" / "worktrees" / writer_id
 
 
 def _run_git(repo: Path, *args: str, stdin_text: str | None = None) -> str:
@@ -82,6 +96,27 @@ class CliGitPort:
         self.stage_all()
         _run_git(self._repo, "commit", "--file", "-", stdin_text=message)
         return _run_git(self._repo, "rev-parse", "HEAD").strip()
+
+    # --- worktree 管理（C4/D31：worker 只读 worktree 隔离面）---
+
+    def worktree_add(self, project_repo: Path, worktree_path: Path,
+                     *, create_branch: str | None = None) -> None:
+        """项目树 worktree 挂载：`git -C <project> worktree add <path> [-b branch]`。
+
+        worker 文件写域=worktree（file:rw）；提交走申请线/R-3 直写——本方法只
+        挂载不提交。路径已存在 / 项目树无 commit → RuntimeError（fail-closed）。"""
+        args = ["worktree", "add", str(worktree_path)]
+        if create_branch is not None:
+            args = ["worktree", "add", "-b", create_branch, str(worktree_path)]
+        _run_git(Path(project_repo), *args)
+
+    def worktree_remove(self, project_repo: Path, worktree_path: Path,
+                        *, force: bool = False) -> None:
+        """项目树 worktree 卸载：脏 worktree 需 force（未提交工作不静默丢弃）。"""
+        args = ["worktree", "remove", str(worktree_path)]
+        if force:
+            args.append("--force")
+        _run_git(Path(project_repo), *args)
 
     def last_trailers(self) -> dict[str, str] | None:
         """HEAD commit 的 trailer 块（末段连续 `Key: value` 行）；无 commit → None。"""
