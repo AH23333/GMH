@@ -34,7 +34,7 @@ from harness.protocol.registry import (
 
 SIDECAR = (
     pathlib.Path(__file__).resolve().parents[1]
-    / "docs" / "整理" / "个人梳理" / "评审事件表.sidecar.json"
+    / "docs" / "整理" / "新" / "评审事件表.sidecar.json"
 )
 
 

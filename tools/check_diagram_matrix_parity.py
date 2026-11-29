@@ -23,7 +23,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DOCS = ROOT / "docs" / "整理" / "个人梳理"
+DOCS = ROOT / "docs" / "整理" / "新"
 MD = DOCS / "梳理评审与细化-2026-11-26.md"
 SIDECAR = DOCS / "评审事件表.sidecar.json"
 DESIGN_DOCS = [

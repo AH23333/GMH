@@ -20,8 +20,8 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # Windows 控制台中文防 mojibake
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MD = ROOT / "docs" / "整理" / "个人梳理" / "梳理评审与细化-2026-11-26.md"
-OUT = ROOT / "docs" / "整理" / "个人梳理" / "评审事件表.sidecar.json"
+MD = ROOT / "docs" / "整理" / "新" / "梳理评审与细化-2026-11-26.md"
+OUT = ROOT / "docs" / "整理" / "新" / "评审事件表.sidecar.json"
 
 EXPECTED_TOTAL = 57
 EXPECTED_GENERATED = 5
