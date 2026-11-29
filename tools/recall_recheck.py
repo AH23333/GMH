@@ -144,6 +144,12 @@ CHECKS = [
      lambda: len([1 for d1, _s1, f1s in os.walk(S) for f1 in f1s
                   if f1.endswith('.py') and 'is_grant_live' in rd(d1, f1)
                   and 'approval_store' not in f1]) == 0),
+    ('F-01', '_resolution_map 仍无首裁/在案闸（裁决可被翻案）',
+     lambda: not any(k in rd(S, 'versioning', 'replay_service.py')
+                     .split('def _resolution_map')[1][:760]
+                     for k in ('already', 'first_wins', '首裁', 'conflicts_in')
+                     ) and 'IdConflict' not in rd(S, 'versioning', 'replay_service.py')
+     .split('def _resolution_map')[1][:760]),
 ]
 
 
