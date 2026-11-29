@@ -41,8 +41,9 @@ DEFAULT_MODEL_NAME = "bailu-2.7-free"
 DEFAULT_ALLOW_HOST = "bailucode.com"
 DEFAULT_CREDENTIAL_SERVICE = "bailu"
 
-#: bailu-2.7 含推理 token：max_tokens 过小会被 reasoning 耗尽（踩坑 015）
-DEFAULT_MAX_TOKENS = 2048
+#: bailu-2.7 含推理 token：max_tokens 过小会被 reasoning 耗尽（踩坑 015；
+#: 深度测试 2026-11-29 实测 2048 仅余 52 字符可见输出——评审类长任务需 8192）
+DEFAULT_MAX_TOKENS = 8192
 DEFAULT_UPSTREAM_TIMEOUT_S = 120.0
 
 
