@@ -37,6 +37,7 @@ from harness.product.signal_projector import SignalProjector
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
+from harness.protocol.receipt import Receipt
 from harness.protocol.refs import ApprovalRef
 from harness.runtime.delegate_runtime import DelegateRuntime
 from harness.runtime.session_runtime import SessionRuntime
@@ -598,6 +599,77 @@ def grant_approval(
         session,
     )
     return None
+
+
+def suspended_draft_writer(app: App, required_uuid: str) -> str:
+    """恢复前置（只读）：读 3002 挂起快照的 writer_id（CLI resume 二次装配用）。
+
+    fail-closed：3002 不在案/无 suspended_draft 快照（批次⑤a 前的 3002、
+    id_conflict_resolution 裁决 3002）→ ValueError 不可恢复。
+    """
+    required = find_event(app, required_uuid)
+    if required is None or required.event_type != "3002":
+        msg = f"未找到 approval_required 事件 {required_uuid!r}（fail-closed）"
+        raise ValueError(msg)
+    snapshot = required.payload.get("suspended_draft")
+    writer_id = snapshot.get("writer_id") if isinstance(snapshot, dict) else None
+    if not isinstance(writer_id, str):
+        msg = f"3002 {required_uuid!r} 无 draft 快照，不可恢复（fail-closed）"
+        raise ValueError(msg)
+    return writer_id
+
+
+def resume_suspended(
+    app: App, session: SessionContext, required_uuid: str
+) -> Receipt:
+    """批次⑤a：挂起事件恢复（P24 消费面；三次图 11-1"中断等待 3003/3013"
+    的批准后出口）——grant_approval docstring"调用方重建原 EventDraft
+    （同 uuid）带 ref 走 checked 重提交"的 CLI 侧承载。
+
+    - 快照重建：3002 payload.suspended_draft（批次⑤a 起写入）→
+      EventDraft 同 uuid 重建 + ApprovalRef(required=3002, granted=3003)；
+    - 前置 fail-closed：3002 在案∧快照在案∧快照 writer 与会话绑定一致
+      （H3）∧已批准（配对 3003）∧未否决（无 3013）；
+    - 一次性消费由 grant_lookup 承担（架构 8.3）：重放落盘后同 ref
+      复用判无效——重复 resume 走 PEP deny(invalid-approval-ref)。
+    """
+    required = find_event(app, required_uuid)
+    if required is None or required.event_type != "3002":
+        msg = f"未找到 approval_required 事件 {required_uuid!r}（fail-closed）"
+        raise ValueError(msg)
+    snapshot = required.payload.get("suspended_draft")
+    if not isinstance(snapshot, dict):
+        msg = f"3002 {required_uuid!r} 无 draft 快照，不可恢复（fail-closed）"
+        raise ValueError(msg)
+    draft = EventDraft.model_validate(snapshot)
+    if draft.writer_id != session.writer_id:
+        msg = (
+            f"快照 writer {draft.writer_id!r} 与会话注册 "
+            f"{session.writer_id!r} 不符（架构 v5.1.3 H3 writer 绑定）"
+        )
+        raise ValueError(msg)
+    denied = [
+        event
+        for event in app.query.events_of_type("3013")
+        if event.payload.get("approval_required_uuid") == required_uuid
+    ]
+    if denied:
+        msg = f"{required_uuid!r} 已被否决（3013 在案），不可恢复"
+        raise ValueError(msg)
+    granted = [
+        event
+        for event in app.query.events_of_type("3003")
+        if event.payload.get("approval_required_uuid") == required_uuid
+    ]
+    if not granted:
+        msg = f"{required_uuid!r} 未批准（无配对 3003，先 approve 再 resume）"
+        raise ValueError(msg)
+    ref = ApprovalRef(
+        required_id=required_uuid,
+        granted_id=granted[-1].uuid_v7,
+    )
+    replay_draft = draft.model_copy(update={"approval_ref": ref})
+    return app.ews.append(replay_draft, session)
 
 
 def make_orchestrator(app: App, session: SessionContext) -> GovOrchestrator:

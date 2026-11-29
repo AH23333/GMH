@@ -46,10 +46,12 @@ from harness.bootstrap import (
     plan_due,
     record_replay_findings,
     recover_torn_tails,
+    resume_suspended,
     scan_schedule_plans,
     schedule_cancel,
     schedule_create,
     schedule_list,
+    suspended_draft_writer,
     unfreeze_writer,
     user_inject,
 )
@@ -205,6 +207,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=SLIDER_LEVELS,
         help="P24 滑轨档位：gatekeeper=产线三结果词挂起 / manual=全量挂起（缺省 auto 关闸）",
     )
+    resume = sub.add_parser(
+        "resume",
+        help="恢复已批准的挂起事件（3002 suspended_draft 快照重建带 ref 重放；批次⑤a）",
+    )
+    resume.add_argument("required_uuid", help="3002 approval_required 事件 uuid_v7")
+    resume.add_argument("path", nargs="?", default=".")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -282,6 +290,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _cmd_worker_request(
             args.path, args.writer_id, args.draft_file, args.slider
         )
+    if command == "resume":
+        return _cmd_resume(args.path, args.required_uuid)
     if command == "tick":
         return _cmd_tick(args.path, args.api_key, args.credentials)
     return 0
@@ -697,4 +707,34 @@ def _cmd_worker_request(
         lock.release()
     print(json.dumps(receipt.model_dump(mode="json"), ensure_ascii=False))
     print(f"worker-request 已落账: {writer_id}", file=sys.stderr)
+    return 0
+
+
+def _cmd_resume(path: str, required_uuid: str) -> int:
+    """恢复已批准的挂起事件（批次⑤a：P24 滑轨闸挂起消费面）。
+
+    流：只读 bootstrap → suspended_draft_writer（快照 writer 二次装配）→
+    D1 会话锁（takeover → 4020 编排代落）→ resume_suspended（快照重建 +
+    配对 3003/3013 校验 + ApprovalRef 重放 checked 全管线）→ stdout
+    Receipt JSON（机读单行）+ stderr 人类行；未批准/已否决/无快照/非
+    3002/重复消费（grant_lookup 判 ref 已用）→ exit 2（fail-closed）。
+    """
+    root = Path(path)
+    writer_id = suspended_draft_writer(bootstrap(root), required_uuid)
+    app = bootstrap(root, writer_id=writer_id)
+    lock = SessionRuntime(root).acquire(writer_id)
+    try:
+        if lock.takeover:
+            takeover_session = new_session(app)
+            app.ews.append_event_audit(
+                "agent_restarted",
+                {"writer_id": writer_id, "pid": os.getpid()},
+                takeover_session,
+            )
+        session = new_session(app)
+        receipt: Receipt = resume_suspended(app, session, required_uuid)
+    finally:
+        lock.release()
+    print(json.dumps(receipt.model_dump(mode="json"), ensure_ascii=False))
+    print(f"已恢复挂起事件: {required_uuid}（writer {writer_id}）", file=sys.stderr)
     return 0

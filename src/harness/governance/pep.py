@@ -131,6 +131,10 @@ class PEP:
                     "reason_code": decision.reason_code,
                     "decision_source": decision.decision_source,
                     "slider": session.slider,
+                    # 挂起 draft 快照（批次⑤a）：原事件未落盘，恢复通道
+                    # （resume）自快照重建——grant_approval docstring"调用方
+                    # 重建原 EventDraft 带 ref 走 checked 重提交"的账面依据。
+                    "suspended_draft": event.model_dump(mode="json"),
                 },
                 session,
             )
