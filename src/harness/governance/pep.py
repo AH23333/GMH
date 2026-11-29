@@ -56,6 +56,20 @@ class GrantLookup(Protocol):
     def __call__(self, granted_id: str) -> bool: ...
 
 
+#: gatekeeper 档挂起词集（P24 拍板 2026-11-29：仅真值表产线三结果词——
+#: H-H2 契约"AI 自主判断产物"唯一形态；2005 用户操作挂起=逻辑环、
+#: 2006/2007 检测器机械产出、2008 熔断 fail-safe 反向，均不入集）
+GATEKEEPER_WORDS: frozenset[str] = frozenset({"2001", "2002", "2004"})
+
+
+def _word_code(event_type: str) -> str:
+    """闸内词比较键：统一解析到 wire 编号串；未登记词原样返回（保序不炸）。"""
+    try:
+        return resolve_event_type(event_type).code_str
+    except KeyError:
+        return event_type
+
+
 class PEP:
     """策略执行点：判定 + 审计留痕（主进程单例，蓝图 §4）。"""
 
@@ -100,6 +114,8 @@ class PEP:
             action=letter,
             resource=domain,
         )
+        if decision.result == "allow":
+            decision = self._apply_slider_gate(event, decision, session)
         if decision.result == "deny":
             self._emit_denial(event, session, decision)
         elif decision.result == "approval_required":
@@ -114,10 +130,48 @@ class PEP:
                     "event_uuid_v7": event.uuid_v7,
                     "reason_code": decision.reason_code,
                     "decision_source": decision.decision_source,
+                    "slider": session.slider,
                 },
                 session,
             )
         return decision
+
+    def _apply_slider_gate(
+        self, event: EventDraft, decision: Decision, session: SessionContext
+    ) -> Decision:
+        """⑤策略层档位闸（P24 拍板 2026-11-29）：授权后按会话档位单向收严。
+
+        链序不动不加臂（①-⑤）：闸在 PDP decide 之后、3002 落账之前——
+        slider 系策略层档位（decision_source=mode）非授权层，不前置于域表
+        判定（二次 D17 身份→授权→策略）。三档最小语义：
+
+        - auto/None：闸关闭，现行为透传；
+        - gatekeeper：仅 GATEKEEPER_WORDS（真值表产线三结果词，H-H2 契约）挂起；
+        - manual：checked 路径全量挂起。
+
+        观测词豁免为结构性保证：全部系统观测词均在 AUDIT_EVENT_TYPES →
+        走 audit 路径（EWS 对 audit 词在 checked 入口即抛），到不了本闸，
+        闸内零词集豁免逻辑。只收紧不放松：deny 不经本闸（调用点仅 allow
+        进入）；挂起非拒绝，AgentLoop 熔断计数只计 deny。
+        """
+        slider = session.slider
+        if slider is None or slider == "auto":
+            return decision
+        word = _word_code(event.event_type)
+        suspend = slider == "manual" or (
+            slider == "gatekeeper" and word in GATEKEEPER_WORDS
+        )
+        if not suspend:
+            return decision
+        return Decision(
+            result="approval_required",
+            reason_code="slider-manual-required",
+            decision_source="mode",
+            notes=(
+                f"滑轨档位 {slider!r} 挂起（P24：中断等待批准，"
+                f"二次 §5.1 前瞻位；事件 {word}）"
+            ),
+        )
 
     def audit(
         self,

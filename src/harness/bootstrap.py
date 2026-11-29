@@ -319,11 +319,18 @@ def commit_and_record(
         return None
 
 
-def new_session(app: App, session_id: str | None = None) -> SessionContext:
-    """CLI 会话上下文：writer = 装配时注册的会话 writer。"""
+def new_session(
+    app: App, session_id: str | None = None, slider: str | None = None
+) -> SessionContext:
+    """CLI 会话上下文：writer = 装配时注册的会话 writer。
+
+    slider：P24 滑轨档位（三次 L535 IntegrationCLI 档位锚点），缺省 None
+    =闸关闭；构造期 SessionContext 校验（非法档 fail-closed）。
+    """
     return SessionContext(
         session_id=session_id or str(uuid_utils.uuid7()),
         writer_id=app.writer_id,
+        slider=slider,
     )
 
 

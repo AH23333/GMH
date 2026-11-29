@@ -242,7 +242,15 @@ class AgentLoop:
             raise self._fuse_or_reraise(error) from error
 
     def _fuse_or_reraise(self, error: PolicyRejected) -> Exception:
-        """deny 计数（实例级累计，v0 不清零）；达上限换发 LoopFused。"""
+        """deny 计数（实例级累计，v0 不清零）；达上限换发 LoopFused。
+
+        计数只计 deny：挂起（approval_required）非拒绝——二次 §5.1 L508
+        "approval_required → 3002 中断等待"，P24 滑轨闸落地的挂起冒
+        PolicyRejected 出循环等批准，不熔断不计数（bug 级修正：原实现
+        不分态全计）。
+        """
+        if error.decision.result != "deny":
+            return error
         self._denials += 1
         if self._denials >= self._max_denials:
             return LoopFused(self._denials)

@@ -62,6 +62,7 @@ from harness.protocol.refs import ContentRef
 from harness.runtime.factory import make_agent_runtime
 from harness.runtime.session_runtime import SessionBusyError, SessionRuntime
 from harness.runtime.tool_dispatcher import Tool
+from harness.session import SLIDER_LEVELS
 
 VERSION = "0.1.0"
 
@@ -114,6 +115,12 @@ def main(argv: list[str] | None = None) -> int:
     run_mx.add_argument("--api-key", default=None, help="API key（或环境变量 BAILU_API_KEY）")
     run_mx.add_argument(
         "--credentials", default=None, help="仓库外凭据 JSON 文件（FileCredentialStore 形态）"
+    )
+    run.add_argument(
+        "--slider",
+        default=None,
+        choices=SLIDER_LEVELS,
+        help="P24 滑轨档位：gatekeeper=产线三结果词挂起 / manual=全量挂起（缺省 auto 关闸）",
     )
     commit = sub.add_parser("commit", help="语义边界 commit（trailer 锚点 (seq, uuid_v7)，P14）")
     commit.add_argument("path", nargs="?", default=".")
@@ -192,6 +199,12 @@ def main(argv: list[str] | None = None) -> int:
     worker_request.add_argument(
         "--draft-file", default=None, help="draft JSON 文件路径（缺省读 stdin）"
     )
+    worker_request.add_argument(
+        "--slider",
+        default=None,
+        choices=SLIDER_LEVELS,
+        help="P24 滑轨档位：gatekeeper=产线三结果词挂起 / manual=全量挂起（缺省 auto 关闸）",
+    )
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -228,7 +241,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         return _cmd_assemble(args.path, args.budget)
     if command == "run":
         return _cmd_run(
-            args.path, args.budget, args.model, args.api_key, args.credentials, args.writer
+            args.path, args.budget, args.model, args.api_key, args.credentials, args.writer,
+            args.slider,
         )
     if command == "commit":
         return _cmd_commit(args.path, args.message)
@@ -265,7 +279,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             args.decision_source, args.limit,
         )
     if command == "worker-request":
-        return _cmd_worker_request(args.path, args.writer_id, args.draft_file)
+        return _cmd_worker_request(
+            args.path, args.writer_id, args.draft_file, args.slider
+        )
     if command == "tick":
         return _cmd_tick(args.path, args.api_key, args.credentials)
     return 0
@@ -355,6 +371,7 @@ def _cmd_run(
     api_key: str | None,
     credentials: str | None,
     writer: str | None = None,
+    slider: str | None = None,
 ) -> int:
     env_key = os.environ.get("BAILU_API_KEY") or None
     if credentials is not None:
@@ -383,7 +400,7 @@ def _cmd_run(
                 {"writer_id": session_writer, "pid": os.getpid()},
                 takeover_session,
             )
-        session = new_session(app)
+        session = new_session(app, slider=slider)
         work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
         factory_kwargs: dict[str, object] = {
             "work_dir": work_dir,
@@ -634,7 +651,9 @@ def _new_uuid_v7() -> str:
     return str(uuid_utils.uuid7())
 
 
-def _cmd_worker_request(path: str, writer_id: str, draft_file: str | None) -> int:
+def _cmd_worker_request(
+    path: str, writer_id: str, draft_file: str | None, slider: str | None = None
+) -> int:
     """worker 写请求通道（四次开放项 3 裁决：CLI 子命令一次性进程）。
 
     流：draft JSON（stdin/--draft-file）→ writer 绑定校验 → D1 会话锁
@@ -672,7 +691,7 @@ def _cmd_worker_request(path: str, writer_id: str, draft_file: str | None) -> in
                 {"writer_id": writer_id, "pid": os.getpid()},
                 takeover_session,
             )
-        session = new_session(app)
+        session = new_session(app, slider=slider)
         receipt: Receipt = app.ews.append(EventDraft.model_validate(draft_obj), session)
     finally:
         lock.release()
