@@ -144,6 +144,30 @@ class ReplayService:
             torn_tails=tuple(torn_tails),
         )
 
+    def locate_first_unverifiable_line(self, writer_id: str) -> int | None:
+        """首个未通过链校验的完整行下标（0 基；丙-2 重建定位用）。
+
+        与 _replay_shard 同规则同口径（prev_hash + seq 严格 +1，genesis
+        起步）；完整行 JSON 形坏（loads_strict 抛）亦计为不可验证行——
+        全链绿返回 None（只读，不动文件）。
+        """
+        expected_prev: str | None = None
+        expected_seq: int | None = None
+        for index, line in enumerate(self._event_store.iter_lines(writer_id)):
+            try:
+                raw = loads_strict(line)
+            except ValueError:
+                return index
+            if not isinstance(raw, dict):
+                return index
+            want_prev = GENESIS_PREV_HASH if expected_prev is None else expected_prev
+            want_seq = 0 if expected_seq is None else expected_seq + 1
+            if raw.get("prev_hash") != want_prev or raw.get("seq") != want_seq:
+                return index
+            expected_prev = jcs_sha256_hex(raw)
+            expected_seq = raw["seq"] if isinstance(raw.get("seq"), int) else None
+        return None
+
     @staticmethod
     def _resolution_map(
         records: list[_Record],

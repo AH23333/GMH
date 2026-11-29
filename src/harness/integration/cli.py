@@ -45,6 +45,7 @@ from harness.bootstrap import (
     new_session,
     override_decision,
     plan_due,
+    rebuild_chain,
     record_replay_findings,
     recover_torn_tails,
     resume_suspended,
@@ -53,6 +54,7 @@ from harness.bootstrap import (
     schedule_create,
     schedule_list,
     suspended_draft_writer,
+    synthesize_dangling_results,
     unfreeze_writer,
     user_inject,
 )
@@ -225,6 +227,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     resume.add_argument("required_uuid", help="3002 approval_required 事件 uuid_v7")
     resume.add_argument("path", nargs="?", default=".")
+    rebuild = sub.add_parser(
+        "rebuild",
+        help="中段损坏链重建（丙-2：定位断裂→截断至可验证前缀→4007→对象库交叉验证；人工触发）",
+    )
+    rebuild.add_argument("target_writer", help="受波及分片 writer_id")
+    rebuild.add_argument("path", nargs="?", default=".")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -304,6 +312,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
     if command == "resume":
         return _cmd_resume(args.path, args.required_uuid)
+    if command == "rebuild":
+        return _cmd_rebuild(args.path, args.target_writer)
     if command == "tick":
         return _cmd_tick(args.path, args.api_key, args.credentials)
     return 0
@@ -322,6 +332,9 @@ def _cmd_replay(path: str) -> int:
     recovered = recover_torn_tails(app, session)
     if recovered:
         print(f"D1 恢复: 截断撕裂尾共 {recovered} 字节（torn_tail_recovered 已落盘）")
+    synthesized = synthesize_dangling_results(app, session)
+    if synthesized:
+        print(f"悬空调用补合成: {synthesized} 笔 4009（synthetic/recovery，随批 4007 已落盘）")
     result = record_replay_findings(app, session)
     print(f"事件总数（全序去重后）: {len(result.events)}")
     print(f"安全去重 duplicate_detected: {len(result.duplicates)}")
@@ -433,6 +446,13 @@ def _cmd_run(
                 takeover_session,
             )
         session = new_session(app, slider=slider)
+        synthesized = synthesize_dangling_results(app, session)
+        if synthesized:
+            print(
+                f"悬空调用补合成: {synthesized} 笔 4009"
+                "（synthetic/recovery，随批 4007 已落盘）",
+                file=sys.stderr,
+            )
         if message is not None:
             admit_message(app, session, message)  # 0001 路由判定（自路由）
         work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
@@ -761,4 +781,22 @@ def _cmd_resume(path: str, required_uuid: str) -> int:
         lock.release()
     print(json.dumps(receipt.model_dump(mode="json"), ensure_ascii=False))
     print(f"已恢复挂起事件: {required_uuid}（writer {writer_id}）", file=sys.stderr)
+    return 0
+
+
+def _cmd_rebuild(path: str, target_writer: str) -> int:
+    """中段损坏链重建（丙-2；表外命令，人工触发——二次 §2.4 步 5 / §10）。
+
+    流：定位首个不可验证行 → 截断至可验证前缀 → 4007（载荷标注链断裂
+    +弃置字节）→ 截断后链复核 + 对象库交叉验证；链全绿 → ValueError
+    exit 2（零变异拒绝，fail-closed）。记录者为会话 writer（H3）。
+    """
+    app = bootstrap(path)
+    session = new_session(app)
+    receipt = rebuild_chain(app, session, target_writer)
+    print(
+        f"链断裂重建: {target_writer} 自第 {receipt.first_bad_line} 行截断"
+        f"（弃置 {receipt.discarded_bytes} 字节，幸存 {receipt.surviving_events} 事件，"
+        f"chain_break_rebuild 已落盘）"
+    )
     return 0

@@ -73,6 +73,8 @@ class EventStore(Protocol):
 
     def truncate_torn_tail(self, writer_id: str) -> int: ...
 
+    def truncate_from_line(self, writer_id: str, line_index: int) -> int: ...
+
     def append_shard(self, writer_id: str, line: str) -> tuple[str, int]: ...
 
     def iter_lines(self, writer_id: str) -> Iterator[str]: ...
@@ -184,6 +186,28 @@ class JsonlEventStore:
             f.flush()
             os.fsync(f.fileno())
         return len(data) - keep
+
+    def truncate_from_line(self, writer_id: str, line_index: int) -> int:
+        """写侧修复（丙-2 中段损坏重建）：截掉第 line_index 行（0 基）起的
+        全部内容（含其后的撕裂尾字节），返回弃置字节数；越界/空分片零动作。"""
+        path = self.shard_path(writer_id)
+        if line_index < 0 or not path.exists():
+            return 0
+        data = path.read_bytes()
+        if not data:
+            return 0
+        keep = len(data) if data.endswith(b"\n") else data.rfind(b"\n") + 1
+        if keep == 0:
+            return 0
+        lines = data[:keep].split(b"\n")[:-1]
+        if line_index >= len(lines):
+            return 0
+        offset = sum(len(line) + 1 for line in lines[:line_index])
+        with path.open("r+b") as f:
+            f.truncate(offset)
+            f.flush()
+            os.fsync(f.fileno())
+        return len(data) - offset
 
     def append_shard(self, writer_id: str, line: str) -> tuple[str, int]:
         """追加事件行（唯一写路径）：校验 → 分片内去重 → seq 严格 +1 →

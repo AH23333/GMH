@@ -1,8 +1,9 @@
 """H6 文档-代码字段对账证人（架构 7.6；R3 提案 / H6 射程声明）。
 
 - **对账面**（R3：类型表 / ER 图 / 正文三处 + 代码 schema 四向）：
-  Event / ViewObject / ContentRef / Anchor / Decision 五类——代码已落地者全查；
-  Snapshot 代码未落地（snapshot_store 切片未开工），暂不入射程，落地即补行；
+  Event / ViewObject / ContentRef / Anchor / Decision / Snapshot 六类
+  ——代码已落地者全查（Snapshot 系批次⑥ 丙-3 射程补行：二次 §2.3
+  L198 快照行 + L199 水位策略）；
 - **期望值来自文档自身**（文档即金样本，架构 5.1 类型表 + §8 ER 图逐字段
   誊写为下方常量），代码字段集来自 pydantic model_fields——双向 diff，
   任何一边缺字段当场红；
@@ -15,17 +16,28 @@
   ② ER VIEW_OBJECT 的 `input_hash` 是派生 PK（P5：ViewObject 不含自身
   hash，JCS 规范化后取 hash），代码/类型表按 P5 不含——对账集排除；
   ③ Event 的确定型/生成型差异：代码 Event ∪ GeneratedEvent 字段并集
-  ↔ 文档"确定型字段 + 生成型额外字段"并集。
+  ↔ 文档"确定型字段 + 生成型额外字段"并集；
+  ④ Snapshot（二次 §2.3 非架构 5.1 类型表）：文档"hash(链头)"↔代码
+  `chain_hash`、"created_at"↔`created_at_ms`（命名形差）；
+  `boundary` 出自 L199 水位策略"每批次边界落一个"（保留策略判据，
+  FsSnapshotStore._prune 消费）。
 """
+
+from dataclasses import fields as dataclass_fields
 
 from harness.protocol.decision import Decision
 from harness.protocol.event import Event, GeneratedEvent
 from harness.protocol.refs import Anchor, ContentRef
 from harness.protocol.view import ViewObject
+from harness.substrate.snapshot_store import Snapshot
 
 
 def _model_fields(model: type) -> set[str]:
     return set(model.model_fields)
+
+
+def _dataclass_fields(cls: type) -> set[str]:
+    return {field.name for field in dataclass_fields(cls)}
 
 
 # --- 文档期望（手工誊写；改文档必须同步改这里——这正是对账点） ---
@@ -72,6 +84,12 @@ ER_ANCHOR_FIELDS: set[str] = {"seq", "uuid_v7", "note"}
 #: 架构 5.1 Decision 行。
 DOC_DECISION_FIELDS: set[str] = {
     "result", "reason_code", "decision_source", "notes",
+}
+
+#: 二次 §2.3 L198 快照行 + L199 水位策略（映射规则④：hash(链头)→chain_hash、
+#: created_at→created_at_ms；boundary 出自"每批次边界落一个"）。
+DOC_SNAPSHOT_FIELDS: set[str] = {
+    "writer_id", "seq", "chain_hash", "state", "created_at_ms", "boundary",
 }
 
 
@@ -139,6 +157,19 @@ def test_decision_parity() -> None:
     assert code == DOC_DECISION_FIELDS, (
         f"代码↔类型表失同步: 代码多={code - DOC_DECISION_FIELDS}, "
         f"文档多={DOC_DECISION_FIELDS - code}"
+    )
+
+
+# --- Snapshot（丙-3 射程补行）：二次 §2.3 快照行 ↔ 代码值对象 ---
+
+
+def test_snapshot_parity() -> None:
+    """代码 Snapshot ↔ 二次 §2.3 L198 快照行（映射规则④；boundary 出自
+    L199 水位策略批次边界——FsSnapshotStore._prune 保留策略判据）。"""
+    code = _dataclass_fields(Snapshot)
+    assert code == DOC_SNAPSHOT_FIELDS, (
+        f"代码↔§2.3 快照行失同步: 代码多={code - DOC_SNAPSHOT_FIELDS}, "
+        f"文档多={DOC_SNAPSHOT_FIELDS - code}"
     )
 
 

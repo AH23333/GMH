@@ -38,7 +38,7 @@ from harness.protocol.canonical import JSONValue, sha256_hex
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
 from harness.protocol.receipt import Receipt
-from harness.protocol.refs import ApprovalRef
+from harness.protocol.refs import ApprovalRef, ContentRef
 from harness.runtime.delegate_runtime import DelegateRuntime
 from harness.runtime.session_runtime import SessionRuntime
 from harness.session import SessionContext
@@ -364,6 +364,168 @@ def recover_torn_tails(app: App, session: SessionContext) -> int:
             session,
         )
     return recovered
+
+
+#: 悬空调用补合成的结果文本（确定性；落对象库供 output_hash 引用）
+_SYNTHETIC_RESULT_TEXT = (
+    "error: 工具调用因崩溃未回填——恢复路径合成失败结果（synthetic/recovery）"
+)
+
+
+def synthesize_dangling_results(app: App, session: SessionContext) -> int:
+    """悬空调用补合成（一次 L291 恢复路径；二次 §2.4 步 4 / §9.5 T5 步 2）。
+
+    各 writer 自愈（拍板批次⑥①）：会话启动恢复流扫描**本 writer** 分片的
+    4008/4009 配对态（重放折叠，阶段 0 分片小全量无感），悬空 4008
+    （无同 call_id 4009 回指）按 seq 序逐个合成 4009：
+
+    - call_id 回指悬空 4008（配对闭合）；payload synthetic=true
+      reason=recovery + 工具载荷约定 {tool_name, is_error}；
+    - 经 EWS checked 全管线（H3/PEP/W5 配对校验照走）落本分片；
+    - 有补合成时随批落一笔 4007 自愈记录（payload 注悬空数）；
+    - 幂等：补合成后全部 4008 均有回指，重跑零落账。
+
+    返回补合成笔数。
+    """
+    calls = [
+        event
+        for event in app.query.events_of_type("4008", verify_chain=False)
+        if event.writer_id == session.writer_id
+    ]
+    answered = {
+        event.call_id
+        for event in app.query.events_of_type("4009", verify_chain=False)
+        if event.call_id
+    }
+    dangling = sorted(
+        (event for event in calls if event.uuid_v7 not in answered),
+        key=lambda event: event.seq,
+    )
+    if not dangling:
+        return 0
+    ref = app.ews.persist_content(
+        _SYNTHETIC_RESULT_TEXT.encode("utf-8"), "text", session
+    )
+    for call in dangling:
+        payload = call.payload if isinstance(call.payload, dict) else {}
+        tool_name = str(payload.get("tool_name", "unknown"))
+        app.ews.append_event_checked(
+            EventDraft(
+                event_type="4009",
+                writer_id=session.writer_id,
+                uuid_v7=str(uuid_utils.uuid7()),
+                intent="tool:" + tool_name,
+                output_kind="tool_result",
+                call_id=call.uuid_v7,
+                payload={
+                    "tool_name": tool_name,
+                    "is_error": True,
+                    "synthetic": True,
+                    "reason": "recovery",
+                },
+                output_hash=ref.hash,
+            ),
+            session,
+        )
+    app.ews.append_event_checked(
+        EventDraft(
+            event_type="4007",
+            writer_id=session.writer_id,
+            uuid_v7=str(uuid_utils.uuid7()),
+            intent="dangling-result-recovery",
+            payload={
+                "writer_id": session.writer_id,
+                "synthesized_results": len(dangling),
+            },
+        ),
+        session,
+    )
+    return len(dangling)
+
+
+@dataclass(frozen=True)
+class RebuildReceipt:
+    """丙-2 链断裂重建回执（表外 rebuild 命令机读面）。"""
+
+    writer_id: str
+    first_bad_line: int
+    discarded_bytes: int
+    surviving_events: int
+
+
+def rebuild_chain(app: App, session: SessionContext, writer_id: str) -> RebuildReceipt:
+    """中段损坏重建（丙-2；二次 §2.4 步 5 / §10"人工+重建件"）。
+
+    人工触发（表外 CLI 子命令 rebuild，worker-request 先例）：
+
+    1. 定位：重放定位首个不可验证完整行（prev_hash/seq 链校验同口径）；
+       全链绿 → ValueError（零变异拒绝，fail-closed）；
+    2. 截断：分片截断至可验证前缀（写侧修复）；
+    3. 落 4007：载荷标注链断裂（首坏行下标）+ 弃置字节数——记录者为
+       会话 writer（H3；torn_tail 先例），受波及 writer 记入 payload；
+    4. 重建投影：截断后链须全绿（前缀逐行已验，fail-closed 复核）；
+    5. 对象库交叉验证：幸存事件的 output_hash 引用逐一回读对象库
+       （缺对象/内容不符 → ValueError，fail-closed）。
+
+    快照过期由 F1 恢复校验自动丢弃（§2.3 恢复校验不满足即 4002 纯重放）。
+    """
+    if writer_id not in app.event_store.writer_ids():
+        msg = f"分片不存在: {writer_id}"
+        raise ValueError(msg)
+    first_bad_line = app.replay.locate_first_unverifiable_line(writer_id)
+    if first_bad_line is None:
+        msg = f"{writer_id} 链全绿——拒绝重建（零变异，fail-closed）"
+        raise ValueError(msg)
+    discarded_bytes = app.event_store.truncate_from_line(writer_id, first_bad_line)
+    if app.replay.locate_first_unverifiable_line(writer_id) is not None:
+        msg = f"{writer_id} 截断后链仍有断裂——中止（不可达防御，fail-closed）"
+        raise ValueError(msg)
+    surviving = list(app.event_store.read_shard(writer_id))
+    app.ews.append_event_checked(
+        EventDraft(
+            event_type="4007",
+            writer_id=session.writer_id,
+            uuid_v7=str(uuid_utils.uuid7()),
+            intent="chain-break-rebuild",
+            payload={
+                "writer_id": writer_id,
+                "first_bad_line": first_bad_line,
+                "discarded_bytes": discarded_bytes,
+            },
+        ),
+        session,
+    )
+    missing = [
+        event.uuid_v7
+        for event in surviving
+        if event.output_hash is not None
+        and not _object_resolves(app, event.output_hash)
+    ]
+    if missing:
+        msg = (
+            f"{writer_id} 重建后对象库交叉验证失败：幸存事件引用缺对象/内容不符"
+            f"（{', '.join(missing[:5])}{'…' if len(missing) > 5 else ''}）"
+            f"——fail-closed"
+        )
+        raise ValueError(msg)
+    return RebuildReceipt(
+        writer_id=writer_id,
+        first_bad_line=first_bad_line,
+        discarded_bytes=discarded_bytes,
+        surviving_events=len(surviving),
+    )
+
+
+def _object_resolves(app: App, hash_value: str) -> bool:
+    """output_hash 引用回读对象库（text/binary 两根逐一试）：可解析且
+    内容与 hash 相符 → True（对象库交叉验证单元，丙-2 步 5）。"""
+    for kind in ("text", "binary"):
+        try:
+            app.content_store.get(ContentRef(hash=hash_value, kind=kind))
+        except (FileNotFoundError, ValueError):
+            continue
+        return True
+    return False
 
 
 def record_replay_findings(
