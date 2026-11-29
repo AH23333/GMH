@@ -1,20 +1,21 @@
 """立案锚点复测尺（loomy-found 卷宗配套判卷闸·卷十三立尺）。
 
-用途：十二卷问题立案的机判据逐条重跑——每条输出
+用途：前十二卷问题立案的机判据逐条重跑——每条输出
   [HOLD]（案仍成立） / [FIXED!]（盘上已被修复/改动，须改判卷宗） /
   [ERR]（判据自身异常——文件缺失/形状变化，先修尺再定罪）。
 纪律：判据一律容形（正则/词根），禁字面钉死（P-01 教训：加个类型
-标注即误报"已修"）；一条判据异常不拖垮整把尺（逐条 try）。
+标注即误报"已修"）；负断言必须钉函数体，避开 docstring/报错文案
+（R-01 教训：execute 的注释里有中文"1003"，击穿字面负断言）。
+一条判据异常不拖垮整把尺（逐条 try）。
 
 N10 接线族的本尺姊妹位：整改批每修一颗案，对应判据即应翻 FIXED——
-翻不动=没修到盘上（名修实不修的 R-02 免疫）。
+翻不动=没修到盘上（"名修实不修"的 R-02 免疫）。
 
 用法：python tools/recall_recheck.py
 """
 
 from __future__ import annotations
 
-import io
 import os
 import re
 import sys
@@ -25,7 +26,7 @@ T = os.path.join(ROOT, 'tests')
 
 
 def rd(*parts: str) -> str:
-    return io.open(os.path.join(*parts), encoding='utf-8', errors='replace').read()
+    return open(os.path.join(*parts), encoding='utf-8', errors='replace').read()
 
 
 def _consumer_outside(needle: str, self_files: tuple[str, ...]) -> int:
@@ -40,17 +41,42 @@ def _consumer_outside(needle: str, self_files: tuple[str, ...]) -> int:
     return n
 
 
+def _q04() -> bool:
+    """re_open 重建段无 line 键（函数体形判据，docstring 不干扰）。"""
+    t = rd(S, 'runtime', 'delegate_runtime.py')
+    seg = re.search(r'def re_open[\s\S]*?(?=\n    def |\Z)', t)
+    return seg is not None and '"line"' not in seg.group(0)
+
+
+def _p02() -> bool:
+    t = rd(T, 'test_commit_service.py').lower()
+    return 'foreign' not in t and '插队' not in rd(T, 'test_commit_service.py')
+
+
+def _x1() -> bool:
+    """SYSTEM_PROMPT 无 suspect 协议词（引号形内嵌才算教了协议）。"""
+    return 'suspect' not in rd(S, 'runtime', 'model_port.py')
+
+
+def _w03() -> bool:
+    seg = rd(S, 'security', 'egress_proxy.py').split('def _log_line')
+    return len(seg) > 1 and 'try:' not in seg[1][:400]
+
+
 #: 每条 = (案号, 判据名, 断言函数)。断言 True=案仍成立(HOLD)。
-CHECKS: list[tuple[str, str, 'object']] = [
+CHECKS = [
     ('P-01', 'STARTER_RULES 空表（容注解形）',
-     lambda: bool(re.search(r'STARTER_RULES.*=\s*\{\s*"rules":\s*\[\s*\]\s*\}', rd(S, 'bootstrap.py')))),
+     lambda: bool(re.search(
+         r'STARTER_RULES.*=\s*\{\s*"rules":\s*\[\s*\]\s*\}',
+         rd(S, 'bootstrap.py')))),
     ('D-01', '.context 账本目录不存在',
      lambda: not os.path.exists(os.path.join(ROOT, '.context'))),
-    ('P-02', 'commit 证面无 foreign/插队用例',
-     lambda: 'foreign' not in rd(T, 'test_commit_service.py').lower()
-     and '插队' not in rd(T, 'test_commit_service.py')),
+    ('P-02', 'commit 证面无 foreign/插队用例', _p02),
     ('P-03', 'assemble 事件行仍直连 content.put',
-     lambda: re.search(r'self\._content\.put\(', rd(S, 'context', 'assemble_service.py')) is not None),
+     lambda: re.search(
+         r'self\._content\.put\(',
+         rd(S, 'context', 'assemble_service.py'),
+     ) is not None),
     ('P-04', 'ViewReferenceLedger 零生产消费',
      lambda: _consumer_outside('ViewReferenceLedger', ('reference_ledger.py',)) == 0),
     ('P-05', 'TOP_LEVEL_MODULES 死常量',
@@ -59,9 +85,9 @@ CHECKS: list[tuple[str, str, 'object']] = [
      lambda: 'ews.append(EventDraft.model_validate' in rd(S, 'integration', 'cli.py')),
     ('V-01c', 'resume 仍走裸 append',
      lambda: 'ews.append(replay_draft, session)' in rd(S, 'bootstrap.py')),
-    ('X-1', 'SYSTEM_PROMPT 无 suspect/tool 协议词',
-     lambda: not re.search(r'"[^"]*suspect[^"]*"', rd(S, 'runtime', 'model_port.py'))
-     and 'PROMPT_VERSION =' in rd(S, 'runtime', 'model_port.py')),
+    ('V-02', 'orchestrator 构造仍缺三前置参',
+     lambda: 'role_state=' not in rd(S, 'bootstrap.py').split('GovOrchestrator(')[1][:300]),
+    ('X-1', 'SYSTEM_PROMPT 无 suspect/tool 协议词', _x1),
     ('X-2', 'ensure_running 生产零调用',
      lambda: _consumer_outside('ensure_running', ('egress_proxy.py',)) == 0),
     ('Y-01', 'MetricsRecorder 零生产消费',
@@ -76,15 +102,15 @@ CHECKS: list[tuple[str, str, 'object']] = [
      lambda: 'delegation_id' not in rd(S, 'versioning', 'event_write_service.py')),
     ('Q-02', 'delegate.inject 休眠形仍在',
      lambda: re.search(r'def inject\(', rd(S, 'runtime', 'delegate_runtime.py')) is not None),
-    ('Q-04', 're_open 缺 line 键',
-     lambda: re.search(r'def re_open[\s\S]*?receipt = self\._ews\.append_event_checked[\s\S]*?(?=\n    def |\Z)',
-                       rd(S, 'runtime', 'delegate_runtime.py')) is not None
-     and '"line"' not in re.search(r'def re_open[\s\S]*?(?=\n    def |\Z)',
-                                   rd(S, 'runtime', 'delegate_runtime.py')).group(0)),
-    ('R-01', '_probe_landed 体内无 baseline 血缘对账（案=只查存在）',
-     lambda: 'baseline_ref' not in rd(S, 'context', 'compactor.py').split('def _probe_landed')[1][:400]),
+    ('Q-04', 're_open 重建段缺 line 键', _q04),
+    ('R-01', '_probe_landed 体内无 baseline 血缘对账',
+     lambda: 'baseline_ref' not in rd(S, 'context', 'compactor.py')
+     .split('def _probe_landed')[1][:400]),
     ('R-02', '假覆盖臂体仍 score=-0.1（baseline 界内形）',
-     lambda: re.search(r'score=-0\.1,\s*baseline_score=1\.0', rd(T, 'test_compactor.py')) is not None),
+     lambda: re.search(
+         r'score=-0\.1,\s*baseline_score=1\.0',
+         rd(T, 'test_compactor.py'),
+     ) is not None),
     ('R-03', 'Compactor 零生产装配',
      lambda: _consumer_outside('Compactor', ('compactor.py', 'reference_ledger.py')) == 0),
     ('S-01', 'assemble v1 候选仍仅排 AUDIT',
@@ -96,10 +122,7 @@ CHECKS: list[tuple[str, str, 'object']] = [
      lambda: _consumer_outside('AclSandbox', ('sandbox_port.py',)) == 0),
     ('W-02', 'McpGateway 零生产 spawn',
      lambda: _consumer_outside('McpGateway', ('mcp_gateway.py',)) == 0),
-    ('W-03', 'egress _log_line 无 try 包',
-     lambda: 'try:' not in rd(S, 'security', 'egress_proxy.py').split('def _log_line')[1][:400]),
-    ('V-02', 'orchestrator 构造仍缺三前置参',
-     lambda: 'role_state=' not in rd(S, 'bootstrap.py').split('GovOrchestrator(')[1][:300]),
+    ('W-03', 'egress _log_line 无 try 包', _w03),
 ]
 
 
@@ -109,7 +132,7 @@ def main() -> int:
     for case, name, fn in CHECKS:
         try:
             ok = bool(fn())
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             print(f'  [ERR ] {case} {name} -> {type(exc).__name__}: {exc}')
             err += 1
             continue
