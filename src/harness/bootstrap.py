@@ -402,6 +402,87 @@ def _payload_uuid(event: object) -> object:
     return payload.get("uuid_v7")
 
 
+#: id_conflict 裁决申请的 payload kind 标记（3002 内区分裁决申请与常规待批）。
+_ID_CONFLICT_RESOLUTION_KIND = "id_conflict_resolution"
+
+
+def resolve_id_conflict(
+    app: App,
+    session: SessionContext,
+    conflict_uuid: str,
+    chosen_writer_id: str,
+    chosen_seq: int,
+    *,
+    note: str | None = None,
+) -> ApprovalRef:
+    """S9 id_conflict 人工裁决回填闭环（二次 §10：人工裁决队列消费后经审批流回填）。
+
+    裁决=为冲突 uuid 选定正本副本（fail-closed 全副本退出的反向人工选边）：
+    - 落 3002 `approval_required`（待批申请，payload kind=id_conflict_resolution
+      载裁决方案：冲突 uuid+案内副本快照+chosen 坐标），复用 grant_approval 落
+      3003 `approval_granted` 成对——单用户场景裁决即批准，审批流账面完整可读；
+    - 回填生效=重放消费（ReplayService：已批准裁决的 chosen 副本回填入流，
+      其余副本照旧退出；IdConflict finding 照报——冲突事实留痕）；
+    - fail-closed：冲突须在案（账上 3005 同 uuid）、chosen 坐标须为案内副本、
+      同冲突仅裁一次（重复裁决 ValueError，不落任何事件）。
+    """
+    conflict_payload: dict | None = None
+    already_resolved = False
+    for writer_id in app.event_store.writer_ids():
+        for event in app.event_store.read_shard(writer_id):
+            payload = event.payload
+            if not isinstance(payload, dict):
+                continue
+            if event.event_type == "3005" and payload.get("uuid_v7") == conflict_uuid:
+                conflict_payload = payload
+            if (
+                event.event_type == "3002"
+                and payload.get("kind") == _ID_CONFLICT_RESOLUTION_KIND
+                and payload.get("uuid_v7") == conflict_uuid
+            ):
+                already_resolved = True
+    if conflict_payload is None:
+        msg = f"id_conflict {conflict_uuid!r} 不在案（账上无对应 3005，fail-closed）"
+        raise ValueError(msg)
+    if already_resolved:
+        msg = f"id_conflict {conflict_uuid!r} 已有裁决在案（同冲突仅裁一次）"
+        raise ValueError(msg)
+    copies = conflict_payload.get("copies")
+    in_copies = (
+        isinstance(copies, list)
+        and isinstance(chosen_seq, int)
+        and any(
+            isinstance(copy, dict)
+            and copy.get("writer_id") == chosen_writer_id
+            and copy.get("seq") == chosen_seq
+            for copy in copies
+        )
+    )
+    if not in_copies:
+        msg = (
+            f"chosen 副本 ({chosen_writer_id!r}, {chosen_seq!r}) 不在冲突案内副本集"
+            f"（fail-closed，选边必须是 3005 payload.copies 内坐标）"
+        )
+        raise ValueError(msg)
+    receipt = app.ews.append_event_audit(
+        "3002",
+        {
+            "kind": _ID_CONFLICT_RESOLUTION_KIND,
+            "event_uuid_v7": conflict_uuid,
+            "uuid_v7": conflict_uuid,
+            "chosen_writer_id": chosen_writer_id,
+            "chosen_seq": chosen_seq,
+            "copies": copies,
+            "note": note if note is not None else "",
+        },
+        session,
+    )
+    if not receipt.affected_event_ids:
+        msg = "3002 裁决申请落账失败（Receipt 无受影响事件）"
+        raise ValueError(msg)
+    return grant_approval(app, session, receipt.affected_event_ids[0], approved=True)
+
+
 @dataclass(frozen=True)
 class ApprovalGap:
     """D3 批准后崩溃缺口：有 approval_granted 但无带该 ref 的原操作事件。"""

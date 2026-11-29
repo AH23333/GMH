@@ -12,7 +12,10 @@ JCS hash 为准（jcs_sha256_hex(loads_strict(line))），upcast 补的默认值
     者优先，同则 OrderKey 在前者；"保留的那份必须是能通过链校验的原始行"）；
   - 同 uuid 不同内容 → IdConflict：**冲突 uuid 的全部副本退出事件流**
     （不替人工选边，fail-closed），findings 保真全部副本 (writer, seq,
-    content_hash) 供人工裁决队列消费；
+    content_hash) 供人工裁决队列消费；已批准裁决（3002 kind=
+    id_conflict_resolution + 3003 回指成对，bootstrap.resolve_id_conflict
+    落账）的 chosen 副本**回填入流**（S9"经审批流回填"，二次 §10；
+    findings 照报——冲突事实留痕）；
 - **链校验（可选，默认开）**：per-writer 原始行链——prev_hash == 前行 JCS
   hash（genesis == GENESIS_PREV_HASH，P4）+ seq 严格 +1；断裂记 ChainBreak
   并继续（报告全部断裂，不中断重放）；**尾部合法追加不误报**（证人
@@ -130,7 +133,9 @@ class ReplayService:
                     writer_id, verify_chain=verify_chain, chain_breaks=chain_breaks
                 )
             )
-        events, duplicates, id_conflicts = self._dedup(records)
+        events, duplicates, id_conflicts = self._dedup(
+            records, self._resolution_map(records)
+        )
         return ReplayResult(
             events=tuple(sort_events(events)),
             duplicates=tuple(duplicates),
@@ -138,6 +143,52 @@ class ReplayService:
             chain_breaks=tuple(chain_breaks),
             torn_tails=tuple(torn_tails),
         )
+
+    @staticmethod
+    def _resolution_map(
+        records: list[_Record],
+    ) -> dict[str, tuple[str, int]]:
+        """已批准的 id_conflict 裁决映射（S9 回填消费；二次 §10"经审批流回填"）。
+
+        3002（payload kind=id_conflict_resolution，载冲突 uuid+chosen 坐标）与
+        3003（approval_required_uuid 回指该 3002）成对且批准在案 → 冲突 uuid 的
+        chosen 副本回填入流；缺批准（半程裁决）不生效——fail-closed 与全副本
+        退出判定一致。
+        """
+        required: dict[str, dict[str, object]] = {}
+        for record in records:
+            if record.event.event_type != "3002":
+                continue
+            payload = record.event.payload
+            if not isinstance(payload, dict):
+                continue
+            if payload.get("kind") != "id_conflict_resolution":
+                continue
+            required[record.event.uuid_v7] = payload
+        granted: set[str] = set()
+        for record in records:
+            if record.event.event_type != "3003":
+                continue
+            payload = record.event.payload
+            if not isinstance(payload, dict):
+                continue
+            ref = payload.get("approval_required_uuid")
+            if isinstance(ref, str) and ref in required:
+                granted.add(ref)
+        resolutions: dict[str, tuple[str, int]] = {}
+        for required_uuid, payload in required.items():
+            if required_uuid not in granted:
+                continue
+            conflict_uuid = payload.get("uuid_v7")
+            chosen_writer = payload.get("chosen_writer_id")
+            chosen_seq = payload.get("chosen_seq")
+            if (
+                isinstance(conflict_uuid, str)
+                and isinstance(chosen_writer, str)
+                and isinstance(chosen_seq, int)
+            ):
+                resolutions[conflict_uuid] = (chosen_writer, chosen_seq)
+        return resolutions
 
     def _replay_shard(
         self,
@@ -197,9 +248,12 @@ class ReplayService:
         return records
 
     def _dedup(
-        self, records: list[_Record]
+        self,
+        records: list[_Record],
+        resolutions: dict[str, tuple[str, int]],
     ) -> tuple[list[Event], list[DuplicateFinding], list[IdConflict]]:
-        """全局 uuid 去重（P7）：同内容安全去重；异内容全副本退出事件流。"""
+        """全局 uuid 去重（P7）：同内容安全去重；异内容全副本退出事件流
+        （已批准裁决的 chosen 副本回填入流——S9 回填，findings 照报留痕）。"""
         by_uuid: dict[str, list[_Record]] = {}
         for record in records:
             by_uuid.setdefault(record.event.uuid_v7, []).append(record)
@@ -226,6 +280,19 @@ class ReplayService:
                         )
                     )
             else:
+                resolution = resolutions.get(uuid_v7)
+                chosen = None
+                if resolution is not None:
+                    chosen = next(
+                        (
+                            record
+                            for record in group
+                            if (record.writer_id, record.seq) == resolution
+                        ),
+                        None,
+                    )
+                if chosen is not None:
+                    events.append(chosen.event)
                 id_conflicts.append(
                     IdConflict(
                         uuid_v7=uuid_v7,

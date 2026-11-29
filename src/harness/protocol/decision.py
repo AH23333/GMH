@@ -13,11 +13,16 @@ reason_code 以协议名为准（D9），全集=二次设计 §5.1 迁移表（�
 AUDIT_EVENT_TYPES=审计出口（W3）承载词位集（A2 扩容，27 词=编排列 24 ∪ {3001-3003}）：
   3001-3003 角色自落（actor 分片，A7 迁移）；3004-3013 治理/审计词（_audit 保留分片）；
   系统观测词 14 → orchestrator 分片。物理分落由写入服务 W3 按本集+词位执行（四次 §3.7）。
+派生纪律（2026-11-29 批次①，交接 item 21①）：本集从 registry 单真源导入期派生
+（编排 ● 列 ∪ 角色自落三例外），杜绝 registry/decision 双表漂移——升号漏改一处
+编译期无感、运行时才炸（G-G3 教训）；test_audit_whitelist_parity 集合恒等式看护派生正确性。
 """
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
+
+from harness.protocol.registry import EVENT_TYPES
 
 #: decision_source 封闭枚举（二次 §5.1：rule/mode/classifier/hook/sandbox/safety/human）
 DECISION_SOURCES: tuple[str, ...] = (
@@ -47,39 +52,23 @@ REASON_CODES: tuple[str, ...] = (
 #: 审计事件白名单：append_event_audit 的硬校验范围（A2 扩容=24 词）。
 #: 三臂路由语义：3001-3003 → actor 分片；3004-3013 → _audit 保留分片；
 #: 系统观测词 → orchestrator 分片（评审 §3.1 编排列∪{3001-3003}，W3 执行）。
-AUDIT_EVENT_TYPES: tuple[str, ...] = (
-    # 3001-3003 角色自落（A7：旧 _audit 路由 → actor 分片）
+#: 审计出口三例外：3001-3003 角色自落臂（A7：编排列为空但属审计出口承载词，
+#: 物理路由=actor 分片）。派生公式显式并入（A7 裁定）。
+_AUDIT_ACTOR_ROUTED: tuple[str, ...] = (
     "pep_denied",
     "approval_required",
     "approval_granted",
-    # 3004-3013 治理/审计词（_audit 保留分片）
-    "duplicate_detected",
-    "id_conflict",
-    "commit_rejected",
-    "permission_promote",
-    "permission_demote",
-    "role_freeze",
-    "role_unfreeze",
-    "permission_grant",
-    "permission_revoke",
-    "approval_denied",
-    # 系统观测词 11（orchestrator 分片）
-    "model_call_failed",
-    "model_call_empty",
-    "misc_captured",
-    "compression_rollback",
-    "user_override",
-    "loop_detected",
-    "section_adjusted",
-    "egress_restarted",
-    "snapshot_discarded",
-    "anchor_marked",
-    "agent_restarted",
-    # 系统观测词 +3（批次 G-G3 升号 R-7：0998 schedule 系收录 → 三词位，orchestrator 分片）
-    "schedule_created",
-    "schedule_cancelled",
-    "schedule_triggered",
 )
+
+#: 审计白名单：append_event_audit 的硬校验范围。
+#: 从 registry 单真源导入期派生（编排 ● 列）∪ 角色自落三例外——消双表漂移
+#: （批次①，交接 item 21①）；三臂路由语义（actor 分片/_audit/orchestrator 分片）
+#: 由写入服务 W3 执行（评审 §3.1 编排列 ∪ {3001-3003}，W3 执行）。
+AUDIT_EVENT_TYPES: tuple[str, ...] = tuple(
+    spec.en
+    for spec in EVENT_TYPES.values()
+    if spec.attribution["orchestrator"] == "●"
+) + _AUDIT_ACTOR_ROUTED
 
 #: 审计专属保留 writer（LF-02/_ 前缀命名空间）：3004-3013 落 events/_audit.jsonl——
 #: 被治理者（会话 writer）分片不含治理/审计记录（"审计事件不可被用户覆盖或删除"的结构落地）。
