@@ -65,31 +65,40 @@ from harness.versioning.retrospect_index import RetrospectIndex
 
 DEFAULT_WRITER = "main"
 
-#: init 生成的 starter 权限表（策略数据非代码；actor=writer_id 映射，
-#: 架构 v5.4.6 ②：CLI 会话 writer "main" 即用户主权）。
+#: init 生成的 starter 权限表（策略数据非代码；域表形，评审 §2 权限码域表）。
+#: 三行对齐评审 §2 域表行：main=用户行（all: 全域简写 + git/audit 专属段）；
+#: intermediary=中介行；worker-*=子AI 行（CLI 拉起 worker 会话按模式匹配）。
 STARTER_PERMISSIONS: dict[str, JSONValue] = {
     "default": "deny",
-    "rules": [
-        {
-            "actor": DEFAULT_WRITER,
-            "action": "write_event",
-            "resource": "*",
-            "result": "allow",
-            "notes": "CLI 会话 writer（用户主权）",
+    "actors": {
+        DEFAULT_WRITER: {
+            "all": "rwmdxscgaoyG",
+            "git": "Gw",
+            "audit": "rm",
         },
-        {
-            "actor": "intermediary",
-            "action": "write_event",
-            "resource": "*",
-            "result": "allow",
+        "intermediary": {
+            "self": "rwmxcGg",
+            "task": "rw",
+            "unit": "rmw",
+            "batch": "rmw",
+            "runtime": "rm",
+            "file": "rw",
+            "skill": "r",
+            "tools:mcp": "rx",
+            "view": "rms",
+            "delegate": "d",
+            "git": "G",
         },
-        {
-            "actor": "worker-*",
-            "action": "write_event",
-            "resource": "*",
-            "result": "allow",
+        "worker-*": {
+            "self": "rwmxc",
+            "task": "rw",
+            "runtime": "rm",
+            "file": "rw",
+            "tools:mcp": "rx",
+            "skill": "r",
+            "view": "rm",
         },
-    ],
+    },
 }
 
 #: starter 脱敏规则表：空规则 = 透传（用户按需替换为 gitleaks 全量规则）。
@@ -194,6 +203,15 @@ def bootstrap(
     pep.bind_audit_sink(ews)  # 装配必经步（交接 §8）
     replay = ReplayService(event_store)
     query = QueryService(replay)  # 蓝图 §7.1 第 4 步：只读门面随重放同批
+    # 冻结保留集接线（评审 §2.1 3009 / L84 两平面分立）：PDP 判定含角色
+    # 当前态投影——bind 于 query 构造后（同 bind_audit_sink 回绑模式）；
+    # frozen 态动作字母按保留集（r,m）置空，其余 deny（reason_code=
+    # "writer-suspended"）。verify_chain=False 与 EWS 读时投影同款。
+    pdp.bind_role_state(
+        lambda writer: (
+            "frozen" if writer in query.frozen_writers(verify_chain=False) else "normal"
+        )
+    )
     index = RetrospectIndex(query)  # F2：回溯索引（provenance 登记解析）
     projector = SignalProjector(query, index)  # F3：信号投影器（拉取式 D16）
     approvals = ReplayApprovalStore(query)  # B3：审批状态视图（3013 pending 校验）
@@ -210,7 +228,11 @@ def bootstrap(
         query=query,
         taskbook_exists=_taskbook_exists_in_store(root),
         worker_alive=session_runtime.is_alive,
-        delegator_check=lambda _writer: True,  # 阶段 0 挂位：4010 发起权由 PEP 承接（域表接入后）
+        # 4010 发起权收口（评审 §2 delegate 域=d）：域表 delegate 段；
+        # 懒求值——pdp/bind_role_state 已装配完毕，调用时按当前域表判定。
+        delegator_check=lambda writer: (
+            pdp.decide(writer, "d", "delegate").result == "allow"
+        ),
     )
     router = Router(
         rules=(),

@@ -54,11 +54,22 @@ class Harness:
                         tmp_path / "policies" / "permissions.json",
                         {
                             "default": "deny",
-                            "rules": [
-                                {"actor": w, "action": "write_event",
-                                 "resource": "*", "result": "allow"}
-                                for w in (MEDIATOR, WORKER)
-                            ],
+                            "actors": {
+                                # 评审 §2 中介行子集：task/batch/view 段覆盖
+                                # 4010-4014/4021(w,task)、4006(w,batch)、
+                                # 4016/4017(s,view)
+                                MEDIATOR: {
+                                    "self": "rwmxc",
+                                    "task": "rw",
+                                    "batch": "rmw",
+                                    "view": "rms",
+                                },
+                                # 评审 §2 子AI 行 + 测试 rig 注记：边8 落账=
+                                # 目标角色（4018→(o,task)），rig 授 worker 段 o
+                                # 以见证落账人纪律；生产面 o=仅用户（评审 §2），
+                                # 介入经 user_inject（main）或批准链
+                                WORKER: {"self": "rwmxc", "task": "rwo"},
+                            },
                         },
                     )
                 ),

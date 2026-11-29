@@ -17,8 +17,10 @@
 - 审计出口（AuditSink）由 EventWriteService 实现并后期绑定
   （bind_audit_sink），解 PEP↔EWS 构造环；出口未绑定即拒绝落审计事件
   （RuntimeError，fail-closed：零审计拒绝路径不允许存在）；
-- PEP 判定的映射钉死：事件写入判定 = (actor=会话 writer, action="write_event",
-  resource=event_type)；后续 git 写 / 解引用读判定接入时扩展 action 词表。
+- PEP 判定映射（评审 §7 接回清单：PDP 判定入参按域表映射）：事件写入
+  判定 = (actor=会话 writer, action=权限字母, resource=域)——映射真源
+  protocol/domains.py event_judgement（词→(字母, 域)，未映射词默认
+  (w, self)）；后续 git 写 / 解引用读判定接入时扩展映射。
 """
 
 from typing import Protocol
@@ -26,6 +28,7 @@ from typing import Protocol
 from harness.governance.pdp import PDP
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES, Decision
+from harness.protocol.domains import event_judgement
 from harness.protocol.event import EventDraft
 from harness.protocol.registry import resolve_event_type
 from harness.session import SessionContext
@@ -91,10 +94,11 @@ class PEP:
             if decision.result != "allow":
                 self._emit_denial(event, session, decision)
             return decision
+        letter, domain = event_judgement(event.event_type)
         decision = self._pdp.decide(
             actor=session.writer_id,
-            action="write_event",
-            resource=event.event_type,
+            action=letter,
+            resource=domain,
         )
         if decision.result == "deny":
             self._emit_denial(event, session, decision)
@@ -104,8 +108,9 @@ class PEP:
                 {
                     "session_id": session.session_id,
                     "actor": session.writer_id,
-                    "action": "write_event",
-                    "resource": event.event_type,
+                    "action": letter,
+                    "resource": domain,
+                    "event_type": event.event_type,
                     "event_uuid_v7": event.uuid_v7,
                     "reason_code": decision.reason_code,
                     "decision_source": decision.decision_source,
@@ -175,13 +180,15 @@ class PEP:
     def _emit_denial(
         self, event: EventDraft, session: SessionContext, decision: Decision
     ) -> None:
+        letter, domain = event_judgement(event.event_type)
         self._emit(
             "3001",
             {
                 "session_id": session.session_id,
                 "actor": session.writer_id,
-                "action": "write_event",
-                "resource": event.event_type,
+                "action": letter,
+                "resource": domain,
+                "event_type": event.event_type,
                 "event_writer_id": event.writer_id,
                 "event_uuid_v7": event.uuid_v7,
                 "reason_code": decision.reason_code,

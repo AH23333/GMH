@@ -57,9 +57,7 @@ class TestInitRepo:
         repo = make_repo(tmp_path)
         policy = repo / "policies" / "permissions.json"
         table = json.loads(policy.read_text(encoding="utf-8"))
-        table["rules"].append(
-            {"actor": "auditor", "action": "write_event", "resource": "*", "result": "allow"}
-        )
+        table["actors"]["auditor"] = {"self": "r"}
         policy.write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
         init_repo(repo)
         assert "auditor" in policy.read_text(encoding="utf-8")
@@ -128,10 +126,10 @@ class TestD1Recovery:
 
         repo = make_repo(tmp_path)
         put_shard(repo, "main", "torn_tail.jsonl")
-        # 换成全 deny 权限表（加载即校验通过：default 显式 deny）
+        # 换成全 deny 权限表（加载即校验通过：default 显式 deny、actors 显式空）
         policy = repo / "policies" / "permissions.json"
         policy.write_text(
-            json.dumps({"default": "deny", "rules": []}, ensure_ascii=False),
+            json.dumps({"default": "deny", "actors": {}}, ensure_ascii=False),
             encoding="utf-8",
         )
         app_deny = bootstrap(repo)

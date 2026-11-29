@@ -64,22 +64,20 @@ class Harness:
 
 
 def _pdp_allowing(tmp_path: Path, writer: str = WRITER) -> RuleBasedPDP:
+    """WRITER 写 0001（→(w, self)）：最小诚实行=评审中介 self 段。"""
     return RuleBasedPDP(
         _write_json(
             tmp_path / "policies" / "permissions.json",
-            {
-                "default": "deny",
-                "rules": [
-                    {"actor": writer, "action": "write_event", "resource": "*", "result": "allow"}
-                ],
-            },
+            {"default": "deny", "actors": {writer: {"self": "rwmxc"}}},
         )
     )
 
 
 def _pdp_denying(tmp_path: Path) -> RuleBasedPDP:
     return RuleBasedPDP(
-        _write_json(tmp_path / "policies" / "deny.json", {"default": "deny", "rules": []})
+        _write_json(
+            tmp_path / "policies" / "deny.json", {"default": "deny", "actors": {}}
+        )
     )
 
 

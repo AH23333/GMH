@@ -49,17 +49,13 @@ class Harness:
             )
         self.ews = EventWriteService(
             pep=PEP(
+                # WRITER 走 1001/1002（→(c, self)）与 1003/1004（→(w, self)）：
+                # 评审中介 self 段（含 c）；1005 回滚=编排代落 audit 路径，
+                # ORCHESTRATOR 不经 PDP
                 RuleBasedPDP(
                     _write_json(
                         tmp_path / "policies" / "permissions.json",
-                        {
-                            "default": "deny",
-                            "rules": [
-                                {"actor": w, "action": "write_event",
-                                 "resource": "*", "result": "allow"}
-                                for w in (WRITER, ORCHESTRATOR)
-                            ],
-                        },
+                        {"default": "deny", "actors": {WRITER: {"self": "rwmxc"}}},
                     )
                 ),
                 registry,

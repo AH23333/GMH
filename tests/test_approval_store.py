@@ -77,13 +77,8 @@ class Harness:
                 RuleBasedPDP(
                     _write_json(
                         tmp_path / "policies" / "permissions.json",
-                        {
-                            "default": "deny",
-                            "rules": [
-                                {"actor": WRITER, "action": "write_event",
-                                 "resource": "*", "result": "allow"}
-                            ],
-                        },
+                        # WRITER 写 4003（→(w, unit)）：最小诚实行=评审中介 unit 段
+                        {"default": "deny", "actors": {WRITER: {"unit": "rw"}}},
                     )
                 ),
                 registry,
@@ -106,14 +101,16 @@ class Harness:
         return ReplayApprovalStore(self.query, ttl_ms=ttl_ms)
 
     def seed_3002(self) -> str:
-        """经 audit 路径落 3002（真实 PEP 出口形态），返回 required_id=3002 uuid。"""
+        """经 audit 路径落 3002（真实 PEP 出口形态——判定映射后入参），返回
+        required_id=3002 uuid。"""
         receipt = self.ews.append_event_audit(
             "3002",
             {
                 "session_id": "sess-1",
                 "actor": WRITER,
-                "action": "write_event",
-                "resource": "4003",
+                "action": "w",
+                "resource": "unit",
+                "event_type": "4003",
                 "event_uuid_v7": str(uuid_utils.uuid7()),
                 "decision_source": "rule",
             },
@@ -249,5 +246,5 @@ def test_record_shape_matches_protocol(tmp_path: Path) -> None:
     assert rec.required_id == rid
     assert rec.session_id == "sess-1"
     assert rec.actor == WRITER
-    assert rec.resource == "4003"
+    assert rec.resource == "unit"
     assert rec.created_at_ms == T0

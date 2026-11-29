@@ -47,10 +47,11 @@ class Harness:
             permission_domain="main"))
         self.ews = EventWriteService(
             pep=PEP(
+                # WRITER 写 0001-0004（→(w, self)）：评审中介 self 段；
+                # 0998/3002/3003 审计词经唯一入口自动路由，不经 PEP
                 RuleBasedPDP(_write_json(tmp_path / "policies" / "permissions.json", {
                     "default": "deny",
-                    "rules": [{"actor": WRITER, "action": "write_event",
-                               "resource": "*", "result": "allow"}],
+                    "actors": {WRITER: {"self": "rwmxc"}},
                 })),
                 registry,
             ),

@@ -91,7 +91,7 @@ def test_w5_cross_writer_conflict(app) -> None:
     """同 unit_id 跨分片冲突亦拒（唯一性=全局，W5 扫全流按 HLC 归并）。"""
     _open(app, "intermediary", "unit_id", "u-x")
     with pytest.raises(ValueError, match="W5 唯一性"):
-        _open(app, "worker-1", "unit_id", "u-x")
+        _open(app, "main", "unit_id", "u-x")  # main all: 段全放行，仍受 W5 拦
 
 
 def test_w5_no_identifier_skips_check(app) -> None:
@@ -111,6 +111,23 @@ def test_w5_distinct_ids_independent(app) -> None:
 def test_bootstrap_wires_delegate(app) -> None:
     assert isinstance(app.delegate, DelegateRuntime)
     assert app.delegate.state_of("unknown") is None
+
+
+def test_delegator_check_wired_to_pdp(app) -> None:
+    """delegator_check 收口（批次③）：4010 发起权=PDP 判 d@delegate。
+
+    starter 域表：intermediary 行持 delegate:d（评审 §2 中介行）→ open 过；
+    worker-* 行无 delegate 段 → PDP deny → 守卫拒。
+    """
+    taskbook = app.content_store.put(b"taskbook", "text")
+    did = app.delegate.open(
+        taskbook.hash, "worker-1", str(uuid_utils.uuid7()), _session("intermediary")
+    )
+    assert app.delegate.state_of(did) == DelegationState.DRAFT
+    with pytest.raises(ValueError, match="无 delegate 段"):
+        app.delegate.open(
+            taskbook.hash, "worker-1", str(uuid_utils.uuid7()), _session("worker-1")
+        )
 
 
 def test_worker_alive_wired_to_session_runtime(app, repo: Path) -> None:

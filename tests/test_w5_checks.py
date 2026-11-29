@@ -17,11 +17,12 @@ from pathlib import Path
 import pytest
 import uuid_utils
 
-from harness.bootstrap import bootstrap, init_repo, new_session
+from harness.bootstrap import bootstrap, grant_approval, init_repo, new_session
 from harness.protocol.event import EventDraft
 from harness.protocol.hlc import HLC
 from harness.session import SessionContext
 from harness.substrate.writer_registry import WriterSpec
+from harness.versioning.event_write_service import PolicyRejected
 
 
 @pytest.fixture()
@@ -34,7 +35,7 @@ def repo(tmp_path: Path) -> Path:
 @pytest.fixture()
 def app(repo: Path):
     application = bootstrap(repo)
-    for writer in ("worker-x", "worker-y"):
+    for writer in ("worker-x", "intermediary"):
         application.registry.register(
             WriterSpec(
                 writer_id=writer,
@@ -278,15 +279,38 @@ class TestW5Closure:
         app.ews.append_event_checked(_draft("4006", w, {"batch_id": "b-1"}), session)
 
     def test_close_with_frozen_writer_rejected(self, app, session) -> None:
-        """冻结在案未解除（3009 无 3010）=未关闭警告态 → 拒绝关闭；
-        解冻（3010）后可关（可修复重试闭环）。"""
+        """冻结保留集（评审 §2.1 3009）：冻结在案的 checked 写（非保留字母）
+        → PDP deny（writer-suspended，PEP 先于 W5）；解冻（3010）后可关
+        （可修复重试闭环）。"""
         w = session.writer_id
         app.ews.append_event_checked(_draft("4003", w, {"unit_id": "u-1"}), session)
         app.ews.append_event_audit("3009", {"target": w}, session)
-        with pytest.raises(ValueError, match="冻结在案未解除"):
+        with pytest.raises(PolicyRejected) as excinfo:
             app.ews.append_event_checked(_draft("4004", w, {"unit_id": "u-1"}), session)
+        assert excinfo.value.decision.reason_code == "writer-suspended"
         app.ews.append_event_audit("3010", {"target": w}, session)  # 解冻=修复
         app.ews.append_event_checked(_draft("4004", w, {"unit_id": "u-1"}), session)
+
+    def test_close_frozen_arm_via_approval_ref(self, app, session) -> None:
+        """W5 冻结臂经批准链可达：带 approval_ref 的关闭跳过 PDP（批准即
+        人工判定）→ 仍被 W5"冻结在案未解除"拒——批准不清警告态，修复=解冻；
+        W5 拒于落账前 → ref 未消费，解冻后同 ref 重提交过。"""
+        w = session.writer_id
+        app.ews.append_event_checked(_draft("4003", w, {"unit_id": "u-1"}), session)
+        app.ews.append_event_audit("3009", {"target": w}, session)
+        required = app.ews.append_event_audit(
+            "3002", {"resource": "op", "event_uuid_v7": "u-1-close"}, session
+        )
+        ref = grant_approval(app, session, required.affected_event_ids[0])
+        assert ref is not None
+        with pytest.raises(ValueError, match="冻结在案未解除"):
+            app.ews.append_event_checked(
+                _draft("4004", w, {"unit_id": "u-1"}, approval_ref=ref), session
+            )
+        app.ews.append_event_audit("3010", {"target": w}, session)  # 解冻=修复
+        app.ews.append_event_checked(
+            _draft("4004", w, {"unit_id": "u-1"}, approval_ref=ref), session
+        )
 
     def test_close_with_pending_approval_rejected(self, app, session) -> None:
         """积压审批（3002 无 3003/3013）→ 拒绝关闭；处理后可关。"""
@@ -316,8 +340,10 @@ class TestW5UniquenessViaProjection:
         app.ews.append_event_checked(_draft("4003", w, {"unit_id": "u-x"}), session)
         with pytest.raises(ValueError, match="W5 唯一性"):
             app.ews.append_event_checked(_draft("4003", w, {"unit_id": "u-x"}), session)
-        other = SessionContext(session_id="s-o", writer_id="worker-y")
-        app.ews.append_event_checked(_draft("4003", "worker-y", {"unit_id": "u-y"}), other)
+        other = SessionContext(session_id="s-o", writer_id="intermediary")
+        app.ews.append_event_checked(
+            _draft("4003", "intermediary", {"unit_id": "u-y"}), other
+        )
         with pytest.raises(ValueError, match="W5 唯一性"):
             app.ews.append_event_checked(
                 _draft("4003", w, {"unit_id": "u-y"}), session

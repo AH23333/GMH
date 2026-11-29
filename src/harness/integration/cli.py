@@ -165,7 +165,9 @@ def main(argv: list[str] | None = None) -> int:
     freeze.add_argument("path", nargs="?", default=".")
     freeze.add_argument("--reason", required=True)
     freeze.add_argument(
-        "--snapshot", required=True, help="置空快照 JSON 对象串（解冻回填依据）"
+        "--snapshot",
+        default=None,
+        help="置空快照 JSON 对象串（缺省自域表派生目标主体域段快照）",
     )
     unfreeze = sub.add_parser("unfreeze", help="解冻（3010，只认用户侧批准；快照自 3009 账上回填）")
     unfreeze.add_argument("target_writer")
@@ -533,9 +535,22 @@ def _cmd_role_change(path: str, target_writer: str, ref: str, *, promote: bool) 
     return 0
 
 
-def _cmd_freeze(path: str, target_writer: str, reason: str, snapshot_json: str) -> int:
-    snapshot = _parse_json_object(snapshot_json, "--snapshot")
+def _cmd_freeze(
+    path: str, target_writer: str, reason: str, snapshot_json: str | None
+) -> int:
     app = bootstrap(path)
+    if snapshot_json is not None:
+        snapshot = _parse_json_object(snapshot_json, "--snapshot")
+    else:
+        # 缺省快照=目标主体域段快照（评审 §2.1 3009：置空前快照入 payload，
+        # 解冻回填依据）；域表无此主体行即拒（fail-closed：回填依据不可缺）。
+        snapshot = app.pdp.segments_of(target_writer)
+        if snapshot is None:
+            msg = (
+                f"目标 {target_writer!r} 不在域表（--snapshot 缺省派生失败，"
+                "fail-closed：解冻回填依据不可缺）"
+            )
+            raise ValueError(msg)
     session = new_session(app)
     uuid = make_orchestrator(app, session).freeze(target_writer, snapshot, reason=reason)
     print(f"已冻结: {uuid}（3009 role_freeze → _audit 分片）")

@@ -194,11 +194,11 @@ class TestToolRound:
 
 class TestDenyFuse:
     def make_denied_repo(self, tmp_path: Path) -> Any:
-        """全 deny 权限表仓库（default deny、零规则）。"""
+        """全 deny 权限表仓库（default deny、零授权行）。"""
         repo = init_repo(tmp_path / "repo")
         policy = repo / "policies" / "permissions.json"
         policy.write_text(
-            json.dumps({"default": "deny", "rules": []}, ensure_ascii=False),
+            json.dumps({"default": "deny", "actors": {}}, ensure_ascii=False),
             encoding="utf-8",
         )
         return bootstrap(repo)

@@ -51,16 +51,16 @@ class Harness:
             )
         self.ews = EventWriteService(
             pep=PEP(
+                # 两写者各写 0001（→(w, self)）：评审中介/子AI self 段
                 RuleBasedPDP(
                     _write_json(
                         tmp_path / "policies" / "permissions.json",
                         {
                             "default": "deny",
-                            "rules": [
-                                {"actor": w, "action": "write_event",
-                                 "resource": "*", "result": "allow"}
-                                for w in (WRITER, WORKER)
-                            ],
+                            "actors": {
+                                WRITER: {"self": "rwmxc"},
+                                WORKER: {"self": "rwmxc"},
+                            },
                         },
                     )
                 ),

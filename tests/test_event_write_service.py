@@ -12,14 +12,14 @@ from pathlib import Path
 import pytest
 import uuid_utils
 
-from harness.governance.pdp import RuleBasedPDP
+from harness.governance.pdp import PDP, RuleBasedPDP
 from harness.governance.pep import PEP
 from harness.protocol.canonical import (
     GENESIS_PREV_HASH,
     jcs_sha256_hex,
     loads_strict,
 )
-from harness.protocol.decision import AUDIT_WRITER_ID
+from harness.protocol.decision import AUDIT_WRITER_ID, Decision
 from harness.protocol.event import EventDraft
 from harness.protocol.hlc import HLC
 from harness.protocol.view import ViewObject
@@ -46,15 +46,11 @@ def _write_json(path: Path, table: dict) -> Path:
 
 
 def _pdp_allowing(tmp_path: Path) -> RuleBasedPDP:
+    """WRITER 写 0001/0003（→(w, self)）：最小诚实行=评审中介 self 段。"""
     return RuleBasedPDP(
         _write_json(
             tmp_path / "policies" / "permissions.json",
-            {
-                "default": "deny",
-                "rules": [
-                    {"actor": WRITER, "action": "write_event", "resource": "*", "result": "allow"}
-                ],
-            },
+            {"default": "deny", "actors": {WRITER: {"self": "rwmxc"}}},
         )
     )
 
@@ -63,29 +59,31 @@ def _pdp_denying(tmp_path: Path) -> RuleBasedPDP:
     return RuleBasedPDP(
         _write_json(
             tmp_path / "policies" / "deny.json",
-            {"default": "deny", "rules": []},
+            {"default": "deny", "actors": {}},
         )
     )
 
 
-def _pdp_requiring_approval(tmp_path: Path) -> RuleBasedPDP:
-    return RuleBasedPDP(
-        _write_json(
-            tmp_path / "policies" / "approval.json",
-            {
-                "default": "deny",
-                "rules": [
-                    {
-                        "actor": WRITER,
-                        "action": "write_event",
-                        "resource": "*",
-                        "result": "approval_required",
-                        "reason_code": "core-doc-write",
-                    }
-                ],
-            },
+class _ApprovalRequiringPDP:
+    """approval_required 桩 PDP：域表两值语义（allow/deny），待批档位由
+    滑轨产生（P24 拍板位）——协议分支以桩见证，不经域表表达。"""
+
+    def decide(
+        self,
+        actor: str,
+        action: str,
+        resource: str,
+        view_ref: str | None = None,
+    ) -> Decision:
+        return Decision(
+            result="approval_required",
+            reason_code="core-doc-write",
+            decision_source="rule",
         )
-    )
+
+
+def _pdp_requiring_approval(tmp_path: Path) -> _ApprovalRequiringPDP:
+    return _ApprovalRequiringPDP()
 
 
 def _redactor(tmp_path: Path) -> RegexRedactor:
@@ -104,7 +102,7 @@ def _redactor(tmp_path: Path) -> RegexRedactor:
 class Harness:
     """真实组件全装配（bootstrap 装配序的测试内复刻）。"""
 
-    def __init__(self, tmp_path: Path, pdp: RuleBasedPDP) -> None:
+    def __init__(self, tmp_path: Path, pdp: PDP) -> None:
         self.repo = tmp_path / "repo"
         self.repo.mkdir(exist_ok=True)
         registry = WriterRegistry()

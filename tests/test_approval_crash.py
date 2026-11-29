@@ -1,7 +1,9 @@
 """审批流证人（架构 8.3 状态机；D3 批准后崩溃中间态）。
 
 全真实组件集成（真 PEP+PDP+EWS+Store），覆盖审批三段轨迹：
-- approval_required：PEP 当刻落 3002（payload 记原 draft uuid）+ PolicyRejected；
+- approval_required 档位：域表两值语义（allow/deny）不表达待批——待批由
+  滑轨产生（P24 拍板位）；本文件经 audit 路径播种 3002（payload 同 PEP
+  3002 形），PEP 当刻落 3002 的协议分支见 test_pep/test_event_write_service；
 - grant_approval：批准落 3003 返回 ApprovalRef；否决落 3013（A6 迁移，
   编排代落 → orchestrator 分片）；
 - 带 ApprovalRef 重提交原操作（同 uuid）→ PEP grant_lookup 放行
@@ -12,7 +14,6 @@
   lookup 未装配 → 全部 deny 路径，零放行。
 """
 
-import json
 from pathlib import Path
 
 from harness.bootstrap import (
@@ -39,28 +40,8 @@ def audit_events(app) -> list:
 
 
 def make_approval_repo(tmp_path: Path) -> Path:
-    """main 写 record 需审批、其余全 deny 的仓库（approval_required 判定源）。"""
-    repo = init_repo(tmp_path / "repo")
-    policy = repo / "policies" / "permissions.json"
-    policy.write_text(
-        json.dumps(
-            {
-                "default": "deny",
-                "rules": [
-                    {
-                        "actor": "main",
-                        "action": "write_event",
-                        "resource": "0001",
-                        "result": "approval_required",
-                        "reason_code": "slider-manual-required",
-                    }
-                ],
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    return repo
+    """STARTER 域表仓库（main all: allow）——待批 3002 经播种入账。"""
+    return init_repo(tmp_path / "repo")
 
 
 def _draft(uuid_v7: str, approval_ref: ApprovalRef | None = None):
@@ -76,13 +57,22 @@ def _draft(uuid_v7: str, approval_ref: ApprovalRef | None = None):
 
 
 def request_approval(app, session, uuid_v7: str):
-    """提交原操作 → PolicyRejected + 3002 落盘；返回 3002 事件。"""
-    try:
-        app.ews.append_event_checked(_draft(uuid_v7), session)
-    except PolicyRejected:
-        pass  # approval_required 即拒绝（等待批准）
-    else:
-        raise AssertionError("approval_required 策略下原操作必须 PolicyRejected")
+    """播种 3002 待批记录（audit 路径；payload 同 PEP 3002 形——判定映射后
+    action=字母/resource=域/event_type=原词）；返回 3002 事件。"""
+    app.ews.append_event_audit(
+        "3002",
+        {
+            "session_id": session.session_id,
+            "actor": session.writer_id,
+            "action": "w",
+            "resource": "self",
+            "event_type": "0001",
+            "event_uuid_v7": uuid_v7,
+            "reason_code": "slider-manual-required",
+            "decision_source": "rule",
+        },
+        session,
+    )
     events = audit_events(app)
     required = [e for e in events if e.event_type == "3002"]
     assert len(required) == 1
@@ -90,8 +80,8 @@ def request_approval(app, session, uuid_v7: str):
 
 
 class TestApprovalArc:
-    def test_required_emits_3002_with_original_uuid(self, tmp_path: Path) -> None:
-        """3002 当刻落盘（架构 7.2）：payload 记原 draft uuid + 挂起上下文。"""
+    def test_seeded_required_record_payload_shape(self, tmp_path: Path) -> None:
+        """3002 记录入账（A7：actor 自落）：payload 载原 draft uuid + 判定映射入参。"""
         repo = make_approval_repo(tmp_path)
         app = bootstrap(repo)
         session = new_session(app)
@@ -99,7 +89,9 @@ class TestApprovalArc:
         required = request_approval(app, session, original_uuid)
         assert required.payload["event_uuid_v7"] == original_uuid
         assert required.payload["actor"] == "main"
-        assert required.payload["resource"] == "0001"
+        assert required.payload["action"] == "w"
+        assert required.payload["resource"] == "self"
+        assert required.payload["event_type"] == "0001"
         assert required.payload["reason_code"] == "slider-manual-required"
 
     def test_grant_then_resubmit_full_arc(self, tmp_path: Path) -> None:

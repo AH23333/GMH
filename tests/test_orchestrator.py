@@ -63,16 +63,12 @@ class Harness:
         self.query = QueryService(ReplayService(self.event_store))
         self.ews = EventWriteService(
             pep=PEP(
+                # 编排词 3004-3013 全走 audit 路径（W3 `_audit` 臂），不经 PEP；
+                # 表仅需可加载（default 显式 deny、actors 显式空）
                 RuleBasedPDP(
                     _write_json(
                         tmp_path / "policies" / "permissions.json",
-                        {
-                            "default": "deny",
-                            "rules": [
-                                {"actor": ORCHESTRATOR, "action": "write_event",
-                                 "resource": "*", "result": "allow"}
-                            ],
-                        },
+                        {"default": "deny", "actors": {}},
                     )
                 ),
                 registry,

@@ -1,24 +1,32 @@
 {
   "default": "deny",
-  "rules": [
-    {
-      "actor": "user",
-      "action": "*",
-      "resource": "*",
-      "result": "allow",
-      "notes": "用户主权（构想 1：human sovereignty）"
+  "actors": {
+    "main": {
+      "all": "rwmdxscgaoyG",
+      "git": "Gw",
+      "audit": "rm"
     },
-    {
-      "actor": "intermediary",
-      "action": "write_event",
-      "resource": "*",
-      "result": "allow"
+    "intermediary": {
+      "self": "rwmxcGg",
+      "task": "rw",
+      "unit": "rmw",
+      "batch": "rmw",
+      "runtime": "rm",
+      "file": "rw",
+      "skill": "r",
+      "tools:mcp": "rx",
+      "view": "rms",
+      "delegate": "d",
+      "git": "G"
     },
-    {
-      "actor": "worker-*",
-      "action": "write_event",
-      "resource": "*",
-      "result": "allow"
+    "worker-*": {
+      "self": "rwmxc",
+      "task": "rw",
+      "runtime": "rm",
+      "file": "rw",
+      "tools:mcp": "rx",
+      "skill": "r",
+      "view": "rm"
     }
-  ]
+  }
 }

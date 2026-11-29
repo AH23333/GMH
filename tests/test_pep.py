@@ -83,7 +83,7 @@ def test_allow_no_audit_emitted() -> None:
     decision = _pep(pdp, sink).check(_draft(), _session())
     assert decision.result == "allow"
     assert sink.calls == []
-    assert pdp.calls == [("intermediary", "write_event", "0001")]
+    assert pdp.calls == [("intermediary", "w", "self")]
 
 
 def test_deny_emits_pep_denied_with_payload() -> None:
@@ -102,8 +102,9 @@ def test_deny_emits_pep_denied_with_payload() -> None:
     event_type, payload, session = sink.calls[0]
     assert event_type == "pep_denied"
     assert payload["actor"] == "intermediary"
-    assert payload["action"] == "write_event"
-    assert payload["resource"] == "0001"
+    assert payload["action"] == "w"
+    assert payload["resource"] == "self"
+    assert payload["event_type"] == "0001"
     assert payload["event_uuid_v7"] == draft.uuid_v7
     assert payload["reason_code"] == "cross-capability-boundary"
     assert session.session_id == "sess-1"
@@ -123,6 +124,9 @@ def test_approval_required_emits_audit_immediately() -> None:
     assert decision.result == "approval_required"
     assert sink.calls[0][0] == "approval_required"  # 同上
     assert sink.calls[0][1]["reason_code"] == "core-doc-write"
+    assert sink.calls[0][1]["action"] == "w"
+    assert sink.calls[0][1]["resource"] == "self"
+    assert sink.calls[0][1]["event_type"] == "0001"
 
 
 def test_writer_mismatch_denies_without_pdp() -> None:
@@ -167,9 +171,23 @@ def test_unregistered_session_writer_is_wiring_error() -> None:
         _pep(pdp).check(_draft(), _session(writer_id="ghost"))
 
 
-def test_pdp_receives_event_type_as_resource() -> None:
+@pytest.mark.parametrize(
+    ("event_type", "action", "resource"),
+    [
+        ("0001", "w", "self"),  # 默认判定：写自己的账
+        ("0002", "w", "self"),
+        ("1001", "c", "self"),  # 字母 c：压缩触发
+        ("4003", "w", "unit"),  # 治理单元域
+        ("4008", "x", "tools:mcp"),  # 工具面域
+        ("4010", "w", "task"),  # 委派生命周期账本域
+        ("4016", "s", "view"),  # 字母 s：中介经 view 段持 s（评审 §2）
+        ("4018", "o", "task"),  # 字母 o：仅用户持有；中介申请走批准链
+    ],
+)
+def test_event_judgement_mapping(
+    event_type: str, action: str, resource: str
+) -> None:
+    """判定映射（评审 §7：PDP 判定入参按域表映射）：动作=字母、资源=域。"""
     pdp = StubPDP(Decision(result="allow", decision_source="rule"))
-    _pep(pdp, RecordingSink()).check(
-        _draft(event_type="0002"), _session()
-    )
-    assert pdp.calls == [("intermediary", "write_event", "0002")]
+    _pep(pdp, RecordingSink()).check(_draft(event_type=event_type), _session())
+    assert pdp.calls == [("intermediary", action, resource)]
