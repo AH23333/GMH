@@ -18,6 +18,7 @@ from harness.context.reference_ledger import (
 from harness.governance.approval_store import ReplayApprovalStore
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
+from harness.protocol.hlc import HLC
 from harness.protocol.refs import ApprovalRef, ContentRef
 from harness.protocol.view import ViewObject
 from harness.session import SessionContext
@@ -98,6 +99,7 @@ class TestRollbackChain:
             output_hash="e" * 64,
             approval_ref=ApprovalRef(required_id=rid, granted_id=granted),
             baseline_ref=baseline1,
+            scope_first_hlc=HLC(1, 0), scope_last_hlc=HLC(2, 0),
         )
         return h, c, view1, view1_input, u1002_1
 
@@ -116,6 +118,7 @@ class TestRollbackChain:
             output_hash="f" * 64,
             approval_ref=ApprovalRef(required_id=rid2, granted_id=granted2),
             baseline_ref=baseline2,
+            scope_first_hlc=HLC(1, 0), scope_last_hlc=HLC(2, 0),
         )
         assert u1002_2 != u1002_1
         events = [e for e in h.ews._event_store.read_shard(WRITER)
@@ -137,6 +140,7 @@ class TestRollbackChain:
             output_hash="f" * 64,
             approval_ref=ApprovalRef(required_id=rid2, granted_id=granted2),
             baseline_ref=baseline2,
+            scope_first_hlc=HLC(1, 0), scope_last_hlc=HLC(2, 0),
         )
         uuid = c.rollback(u1002_1, view1_input, approval_ref=granted2,
                           session=h.orchestrator_session())

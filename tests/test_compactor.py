@@ -13,6 +13,7 @@ from harness.context.compactor import Compactor, should_compress
 from harness.governance.approval_store import ReplayApprovalStore
 from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
+from harness.protocol.hlc import HLC
 from harness.protocol.refs import ApprovalRef
 from harness.protocol.view import ViewObject
 from harness.session import SessionContext
@@ -187,7 +188,9 @@ def test_execute_requires_probe_landed(tmp_path: Path) -> None:
         h.compactor().execute("scope-1", h.new_view(), h.session(),
                               model="m", prompt_version="pv",
                               input_hash="2" * 64, output_hash="e" * 64,
-                              approval_ref="granted-1")
+                              approval_ref="granted-1",
+                              scope_first_hlc=HLC(1, 0),
+                              scope_last_hlc=HLC(2, 0))
 
 
 def test_execute_consumes_approval_once(tmp_path: Path) -> None:
@@ -201,7 +204,8 @@ def test_execute_consumes_approval_once(tmp_path: Path) -> None:
                      model="m", prompt_version="pv",
                      input_hash="2" * 64, output_hash="e" * 64,
                      approval_ref=ApprovalRef(required_id=rid, granted_id=granted_id),
-                     baseline_ref=None)
+                     baseline_ref=None,
+                     scope_first_hlc=HLC(1, 0), scope_last_hlc=HLC(2, 0))
     events = [e for e in h.ews._event_store.read_shard(WRITER)
               if e.event_type == "1002"]
     assert events[0].uuid_v7 == uuid
@@ -212,7 +216,8 @@ def test_execute_consumes_approval_once(tmp_path: Path) -> None:
                   model="m", prompt_version="pv",
                   input_hash="2" * 64, output_hash="f" * 64,
                   approval_ref=ApprovalRef(required_id=rid, granted_id=granted_id),
-                  baseline_ref=None)
+                  baseline_ref=None,
+                  scope_first_hlc=HLC(1, 0), scope_last_hlc=HLC(2, 0))
     except Exception as err:
         assert "invalid-approval-ref" in str(err) or "deny" in str(err).lower()
     else:

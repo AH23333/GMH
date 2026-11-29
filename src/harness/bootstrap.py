@@ -37,7 +37,6 @@ from harness.product.signal_projector import SignalProjector
 from harness.protocol.canonical import JSONValue
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
-from harness.protocol.hlc import HLC
 from harness.protocol.refs import ApprovalRef
 from harness.runtime.delegate_runtime import DelegateRuntime
 from harness.runtime.session_runtime import SessionRuntime
@@ -263,8 +262,9 @@ def validate_session_binding(app: App, session: SessionContext) -> None:
     **开启且未关闭**的同类（4003 开/4004 未关、4005 开/4006 未关）——
     伪造上下文 fail-closed 拒；None 不校验（未声明）。
 
-    消费面=会话声明链路（worker-request 会话字段扩展时接线，阶段 0
-    留位：函数级生产者先立，接线随消费面批次）。
+    折叠态取自 L2 投影原语 fold_pair_state（批次②：三处流归并归一，
+    评审 L84 两平面分立）；消费面=会话声明链路（worker-request 会话
+    字段扩展时接线，阶段 0 留位：函数级生产者先立，接线随消费面批次）。
     """
     checks = (
         (session.unit_id, "4003", "4004", "unit_id", "unit"),
@@ -273,15 +273,8 @@ def validate_session_binding(app: App, session: SessionContext) -> None:
     for id_value, open_code, close_code, id_key, label in checks:
         if id_value is None:
             continue
-        related: list[tuple[HLC, str]] = []
-        for code in (open_code, close_code):
-            for ev in app.query.events_of_type(code):
-                if (ev.payload or {}).get(id_key) == id_value:
-                    related.append((ev.hlc, ev.event_type))
-        is_open = False
-        for _, word in sorted(related):  # HLC 全序归并折叠开/关态
-            is_open = word == open_code
-        if not is_open:
+        state = app.query.fold_pair_state(open_code, close_code, id_key)
+        if not state.get(id_value, False):
             msg = (
                 f"DM-02 绑定：会话声明 {label}={id_value!r} 在账上无未关闭的"
                 f"开启态（{open_code} 开、{close_code} 未关）——fail-closed"

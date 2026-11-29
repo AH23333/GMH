@@ -57,6 +57,8 @@ from harness.substrate.event_store import EventStore
 from harness.substrate.redactor import Redactor
 from harness.substrate.view_store import ViewStore
 from harness.substrate.writer_registry import shard_relpath
+from harness.versioning.query_service import QueryService
+from harness.versioning.replay_service import ReplayService
 
 
 class PolicyRejected(Exception):
@@ -89,6 +91,7 @@ class EventWriteService:
         view_store: ViewStore,
         clock: Clock,
         redactor: Redactor,
+        query: QueryService | None = None,
     ) -> None:
         self._pep = pep
         self._event_store = event_store
@@ -96,6 +99,12 @@ class EventWriteService:
         self._view_store = view_store
         self._clock = clock
         self._redactor = redactor
+        # W5 触发器校验走 L2 投影面（评审 L84 两平面分立——检测/校验
+        # 输入一律取自派生投影，不触分片原文）；未注入时自建同款底座
+        # （QueryService→ReplayService，同层只读零事件，非第二套读路径）。
+        self._query = (
+            query if query is not None else QueryService(ReplayService(event_store))
+        )
 
     # --- 蓝图 §9 唯一入口 ---
 
@@ -167,25 +176,38 @@ class EventWriteService:
         decision = self._pep.check(event, session)
         if decision.result != "allow":
             raise PolicyRejected(decision)
-        self._w5_check_uniqueness(event)
+        self._w5_checks(event)
         return self._append(event, session, decision)
 
-    # --- W5 触发器校验·唯一性（二次 §3.2 四校验表）---
+    # --- W5 触发器校验族（二次 §3.2 四校验表；输入一律取自 L2 投影面，
+    #     评审 L84 两平面分立——不触分片原文）---
 
-    #: (开启词码, 关闭词码, payload id 键)
+    #: (开启词, 关闭词, payload id 键)——唯一性/关闭校验共用形
     _W5_PAIRS: ClassVar[dict[int, tuple[str, str, str]]] = {
         4003: ("4003", "4004", "unit_id"),
         4005: ("4005", "4006", "batch_id"),
     }
 
-    def _w5_check_uniqueness(self, event: EventDraft) -> None:
-        """唯一性：4003/4005 的 unit_id/batch_id 不得与**未关闭的同类**冲突
-        ——拒绝开启（先于动作，整笔不落账；W5 其余三校验随投影批次）。
+    #: W5 写路径高频，链完整性由对账尺族/commit 四臂守——投影消费跳链校验
+    _VERIFY = False
 
-        扫全分片按 HLC 全序归并折叠开/关态（append-only 后写覆盖）；
-        无 id 值不校验（schema 面职责，W5 只管同类冲突）。
-        """
+    def _w5_checks(self, event: EventDraft) -> None:
+        """四校验总闸：配对/切点/关闭/唯一性——先于动作，失败整笔不落账。"""
         spec = resolve_event_type(event.event_type)
+        self._w5_check_uniqueness(spec, event)
+        self._w5_check_pairing(spec, event)
+        self._w5_check_cutpoint(spec, event)
+        self._w5_check_closure(spec, event)
+
+    def _w5_check_uniqueness(
+        self, spec: EventTypeSpec, event: EventDraft
+    ) -> None:
+        """唯一性：4003/4005 的 unit_id/batch_id 不得与**未关闭的同类**冲突
+        ——拒绝开启（先于动作，整笔不落账）。
+
+        投影折叠态（append-only 后写覆盖）；无 id 值不校验
+        （schema 面职责，W5 只管同类冲突）。
+        """
         pair = self._W5_PAIRS.get(spec.code)
         if pair is None:
             return
@@ -193,20 +215,122 @@ class EventWriteService:
         identifier = (event.payload or {}).get(id_key)
         if not isinstance(identifier, str) or not identifier:
             return
-        related: list[tuple[HLC, str]] = []
-        for writer_id in self._event_store.writer_ids():
-            for ev in self._event_store.read_shard(writer_id):
-                if ev.event_type in (open_word, close_word):
-                    value = (ev.payload or {}).get(id_key)
-                    if value == identifier:
-                        related.append((ev.hlc, ev.event_type))
-        is_open = False
-        for _, word in sorted(related):
-            is_open = word == open_word
-        if is_open:
+        state = self._query.fold_pair_state(
+            open_word, close_word, id_key, verify_chain=self._VERIFY
+        )
+        if state.get(identifier, False):
             msg = (
                 f"W5 唯一性：{spec.code_str} 的 {id_key}={identifier!r} "
                 f"存在未关闭的同类（二次 §3.2 唯一性校验——拒绝开启）"
+            )
+            raise ValueError(msg)
+
+    def _w5_check_pairing(self, spec: EventTypeSpec, event: EventDraft) -> None:
+        """配对：4009 到达须有同 call_id 的 4008（同 writer 分片内）
+        ——拒绝该笔；孤儿 result 场景 2006 由检测器侧产出（四次 §6 出口）。"""
+        if spec.code != 4009:
+            return
+        if not event.call_id:
+            msg = "W5 配对：4009 缺 call_id（工具事件配对键必有）——拒绝该笔"
+            raise ValueError(msg)
+        for ev in self._query.events_of_type("4008", verify_chain=self._VERIFY):
+            if ev.uuid_v7 == event.call_id and ev.writer_id == event.writer_id:
+                return
+        msg = (
+            f"W5 配对：4009 的 call_id={event.call_id!r} 在同 writer 分片内"
+            f"无配对 4008（二次 §3.2 配对校验——拒绝该笔）"
+        )
+        raise ValueError(msg)
+
+    def _w5_check_cutpoint(self, spec: EventTypeSpec, event: EventDraft) -> None:
+        """切点：1002 引用的压缩范围边界不得落在 4008/4009 对之间
+        ——拒绝该笔（批次②裁定：边界=payload 的 scope_first_hlc/scope_last_hlc
+        HLC 闭区间；无边界不校验——同唯一性"无 id 不校验"先例；
+        悬空 call（无配对 result）不适用切点，归配对校验与恢复路径管辖）。"""
+        if spec.code != 1002:
+            return
+        payload = event.payload or {}
+        first = payload.get("scope_first_hlc")
+        last = payload.get("scope_last_hlc")
+        if first is None and last is None:
+            return
+        lo = self._parse_scope_hlc(first, "scope_first_hlc")
+        hi = self._parse_scope_hlc(last, "scope_last_hlc")
+        if lo > hi:
+            msg = "W5 切点：压缩范围边界倒置（scope_first_hlc > scope_last_hlc）"
+            raise ValueError(msg)
+        calls = {
+            ev.uuid_v7: ev
+            for ev in self._query.events_of_type("4008", verify_chain=self._VERIFY)
+            if ev.writer_id == event.writer_id
+        }
+        for ev in self._query.events_of_type("4009", verify_chain=self._VERIFY):
+            if ev.writer_id != event.writer_id:
+                continue
+            call = calls.get(ev.call_id or "")
+            if call is None:
+                continue
+            call_inside = lo <= call.hlc <= hi
+            result_inside = lo <= ev.hlc <= hi
+            if call_inside != result_inside:
+                msg = (
+                    f"W5 切点：压缩范围边界落在 4008/4009 对之间"
+                    f"（call={ev.call_id!r} 与 result={ev.uuid_v7!r} 跨界）"
+                    f"——拒绝该笔（二次 §3.2 切点校验）"
+                )
+                raise ValueError(msg)
+
+    @staticmethod
+    def _parse_scope_hlc(raw: JSONValue, field: str) -> HLC:
+        """切点边界解析（fail-closed）：给了边界即须形对——
+        {"wall_ms": int, "logical": int}（P2 对象形），形坏拒绝（防逃校验）。"""
+        if not isinstance(raw, dict):
+            msg = f"W5 切点：{field} 形坏（须 P2 对象形 {{wall_ms, logical}}）"
+            raise ValueError(msg)
+        wall_ms = raw.get("wall_ms")
+        logical = raw.get("logical")
+        if not isinstance(wall_ms, int) or not isinstance(logical, int):
+            msg = f"W5 切点：{field} 形坏（wall_ms/logical 须 int）"
+            raise ValueError(msg)
+        return HLC(wall_ms=wall_ms, logical=logical)
+
+    def _w5_check_closure(self, spec: EventTypeSpec, event: EventDraft) -> None:
+        """关闭：4004/4006 三查——前序开启存在 ∧ 无未关闭警告态 ∧ 无积压审批
+        ——拒绝关闭（可修复重试）。
+
+        警告态判定=阻断冻结代理（批次②裁定，评审 §3.1 2004 行
+        "阻断触发伴随冻结 3009"）：冻结在案未解除（3009 无 3010）即
+        未关闭警告态；2001/2002 过程态快照不挡关闭（后续评估自然刷新）。
+        """
+        if spec.code == 4004:
+            pair = self._W5_PAIRS[4003]
+        elif spec.code == 4006:
+            pair = self._W5_PAIRS[4005]
+        else:
+            return
+        open_word, close_word, id_key = pair
+        identifier = (event.payload or {}).get(id_key)
+        if not isinstance(identifier, str) or not identifier:
+            return
+        state = self._query.fold_pair_state(
+            open_word, close_word, id_key, verify_chain=self._VERIFY
+        )
+        if not state.get(identifier, False):
+            msg = (
+                f"W5 关闭：{spec.code_str} 的 {id_key}={identifier!r} 无前序"
+                f"开启（{open_word} 不在案或已关闭）——拒绝关闭（可修复重试）"
+            )
+            raise ValueError(msg)
+        if event.writer_id in self._query.frozen_writers(verify_chain=self._VERIFY):
+            msg = (
+                f"W5 关闭：writer {event.writer_id!r} 冻结在案未解除"
+                f"（3009 无 3010）——未关闭警告态（阻断冻结代理），拒绝关闭"
+            )
+            raise ValueError(msg)
+        if self._query.pending_approvals(verify_chain=self._VERIFY):
+            msg = (
+                "W5 关闭：存在积压审批（3002 无对应 3003/3013）"
+                "——拒绝关闭（可修复重试）"
             )
             raise ValueError(msg)
 
