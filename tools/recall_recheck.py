@@ -126,6 +126,17 @@ CHECKS = [
     ('N-01', 'worker_alive 仍纯心跳单证谓词',
      lambda: 'worker_alive=session_runtime.is_alive' in rd(S, 'bootstrap.py')
      and 'is_alive_hard' not in rd(S, 'runtime', 'session_runtime.py')),
+    ('O-01a', 'snapshot save 仍非原子（无 tmp/replace）',
+     lambda: 'os.replace' not in rd(S, 'substrate', 'snapshot_store.py')),
+    ('O-01b', 'load_latest 仍无坏文件兜底',
+     lambda: 'except' not in rd(S, 'substrate', 'snapshot_store.py')
+     .split('def load_latest')[1][:600]),
+    ('O-02', 'FsSnapshotStore 生产零消费（R-1 未启用）',
+     lambda: _consumer_outside('FsSnapshotStore', ('snapshot_store.py',)) == 0),
+    ('D-03改', '3999 升号仍零实现（改判维持）',
+     lambda: not any('def renumber' in rd(os.path.join(d1, f1))
+                     for d1, _s1, f1s in os.walk(S) for f1 in f1s
+                     if f1.endswith('.py'))),
 ]
 
 
