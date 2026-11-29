@@ -123,6 +123,9 @@ CHECKS = [
     ('W-02', 'McpGateway 零生产 spawn',
      lambda: _consumer_outside('McpGateway', ('mcp_gateway.py',)) == 0),
     ('W-03', 'egress _log_line 无 try 包', _w03),
+    ('N-01', 'worker_alive 仍纯心跳单证谓词',
+     lambda: 'worker_alive=session_runtime.is_alive' in rd(S, 'bootstrap.py')
+     and 'is_alive_hard' not in rd(S, 'runtime', 'session_runtime.py')),
 ]
 
 
