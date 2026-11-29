@@ -93,6 +93,7 @@ class TestGraphBuild:
             "prompt_version",
             "instruction",
             "message",
+            "report_uuid",
         }
 
 

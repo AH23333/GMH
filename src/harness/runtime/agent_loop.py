@@ -17,6 +17,15 @@
   输出为 JSON 对象 {"tool": str, "args": dict} 即工具指令，否则纯文本
   裁决；文本协议（非 OpenAI function calling）的 tools_hash 不对称已
   登记 P21，assemble-v1-with-tools 再解；
+- 中介判断流（批次⑤b2，评审 §4 L324/L327）：判断回合（装配选中集含
+  未处理 4011，warning_engine.pending_report_uuid）的**纯文本收束**
+  0003 即对汇报的处理判断——输出文本尾行判定块 {"suspect": 0|1}
+  （parse_suspect_block，与 v0 工具指令文本协议同构）解析出 suspect
+  （解析失败保守取 1），随 report_id 落 0003 payload（每报必落一条，
+  恰一次守卫=report_id 配对）；落盘后收四值
+  （warning_engine.collect_truth_values）→ emit_truth_table_result
+  （2001/2002/2004 或 PASS/PENDING 不落）；工具指令轮不带 suspect
+  （未收束即未判断，报告留待下回合）；
 - 落盘统一归本循环（蓝图 §8.2 时序 TD→EWS 边运行时由 AL 承接）：
   tool_call / tool_result draft 均由本循环经 EWS checked 落盘
   （ToolDispatcher 只产 draft 不落盘）。
@@ -29,6 +38,11 @@ from typing import Any
 import uuid_utils
 
 from harness.context.assemble_service import AssembleService
+from harness.governance.warning_engine import (
+    collect_truth_values,
+    emit_truth_table_result,
+    pending_report_uuid,
+)
 from harness.protocol.canonical import JSONValue, jcs_bytes
 from harness.protocol.event import EventDraft
 from harness.protocol.refs import ContentRef
@@ -91,6 +105,29 @@ def parse_tool_instruction(text: str) -> dict[str, JSONValue] | None:
     return instruction
 
 
+def parse_suspect_block(text: str) -> int | None:
+    """中介判断流判定块协议（批次⑤b2 拍板②，与工具指令文本协议同构）。
+
+    输出文本**最后一个非空行**为 JCS 风格单键对象 {"suspect": 0|1} 即
+    判定块；解析成功返回 0|1；无块/值越界/类型不符返回 None（调用方保守
+    取 1——「为什么放行由 suspect=0 承担」，解析不出不得记 0）。
+    """
+    lines = [line.strip() for line in text.strip().splitlines()]
+    last = lines[-1] if lines else ""
+    if not last.startswith("{"):
+        return None
+    try:
+        obj = json.loads(last)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    suspect = obj.get("suspect")
+    if type(suspect) is int and suspect in (0, 1):
+        return suspect
+    return None
+
+
 class AgentLoop:
     """执行内核主循环（驱动 LangGraph 图；蓝图 §4 实例表）。"""
 
@@ -139,6 +176,7 @@ class AgentLoop:
             "prompt_version": "",
             "instruction": None,
             "message": message,
+            "report_uuid": None,
         }
         final = graph.invoke(
             dict(initial),
@@ -169,21 +207,61 @@ class AgentLoop:
             )
         except PolicyRejected as error:
             raise self._fuse_or_reraise(error) from error
-        return {"input_hash": result.input_hash}
+        report_uuid = pending_report_uuid(self._query, result.selected_uuids)
+        return {"input_hash": result.input_hash, "report_uuid": report_uuid}
 
     def step_model(
         self, state: dict[str, Any], session: SessionContext
     ) -> dict[str, Any]:
-        """模型节点：invoke → judgment 落盘 → 解析工具指令（v0 文本协议）。"""
+        """模型节点：invoke → judgment 落盘 → 解析工具指令（v0 文本协议）。
+
+        判断回合（report_uuid 在案）的纯文本收束 0003 即对汇报的处理判断
+        （批次⑤b2）：判定块解析 suspect（失败保守取 1）→ 0003 payload 增
+        suspect+report_id 两键 → 落盘 → 收四值 → emit 真值表结果事件；
+        工具指令轮不带 suspect（未收束即未判断）。
+        """
         input_hash = str(state["input_hash"])
         draft = self._invoke_with_retry(input_hash, session)
-        self._append_checked(draft, session)
         output_hash = draft.output_hash
         assert output_hash is not None  # 生成型 draft 四元齐（切片 A 看护）
         text = self._content.get(
             ContentRef(hash=output_hash, kind="text")
         ).decode("utf-8")
         instruction = parse_tool_instruction(text)
+        report_uuid = state.get("report_uuid")
+        judgment = (
+            isinstance(report_uuid, str)
+            and bool(report_uuid)
+            and instruction is None
+        )
+        suspect: int | None = None
+        if judgment:
+            suspect = parse_suspect_block(text)
+            if suspect is None:
+                suspect = 1  # 保守落账：「为什么放行由 suspect=0 承担」
+            payload = dict(draft.payload or {})
+            payload["suspect"] = suspect
+            payload["report_id"] = report_uuid
+            draft = draft.model_copy(update={"payload": payload})
+        self._append_checked(draft, session)
+        if judgment:
+            assert suspect is not None and isinstance(report_uuid, str)
+            report = self._find_event(report_uuid)
+            claims, dispatched, verdict = collect_truth_values(
+                self._query, report, suspect
+            )
+            try:
+                emit_truth_table_result(
+                    self._ews,
+                    session,
+                    claims=claims,
+                    suspect=suspect,
+                    dispatched=dispatched,
+                    verdict=verdict,
+                    evidence_refs=(report_uuid, draft.uuid_v7),
+                )
+            except PolicyRejected as error:
+                raise self._fuse_or_reraise(error) from error
         return {
             "judgment_uuid": draft.uuid_v7,
             "model_name": draft.model or "",
