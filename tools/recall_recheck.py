@@ -137,6 +137,13 @@ CHECKS = [
      lambda: not any('def renumber' in rd(os.path.join(d1, f1))
                      for d1, _s1, f1s in os.walk(S) for f1 in f1s
                      if f1.endswith('.py'))),
+    ('K-01a', 'make_grant_lookup 仍不看 2005（执法与 B3 脱钩）',
+     lambda: '2005' not in rd(S, 'bootstrap.py')
+     .split('def make_grant_lookup')[1][:900]),
+    ('K-01b', 'B3.is_grant_live 生产仍零消费',
+     lambda: len([1 for d1, _s1, f1s in os.walk(S) for f1 in f1s
+                  if f1.endswith('.py') and 'is_grant_live' in rd(d1, f1)
+                  and 'approval_store' not in f1]) == 0),
 ]
 
 
