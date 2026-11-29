@@ -12,7 +12,13 @@ S1 字母封闭：§2 全部行中"整格反引号"的 域:字母 组封闭（�
 S2 单写者——已撤销（偏移台账-06 用户裁定：非设计规则；归属矩阵 ● 多重合法=各落各账）
 S3 落账域对齐：audit_domain=task 词 × ● 角色 → §2 角色行须有 task 域写字母
 N4 生成型五词派生：四篇设计文的五词枚举 == 侧车派生集；\d{4}(/\d{4})+ 序列幽灵码扫描
-零依赖：python tools/check_diagram_matrix_parity.py；exit 0=绿 1=红。
+N1 锚点一致（批次⑦，二次 §8.2 待建清单）：二次 §2.5 trailer 五键 ↔ commit_service 常量全等；
+    锚定前重放/四臂臂位/trailer 不引 commit hash（源扫描——运行时提交四臂的静态对偶）
+N2 审计白名单（批次⑦）：评审编排列 ●（侧车↔registry 双读）∪ A7 三例外（3001-3003，
+    decision 源正则）=27；_audit/orchestrator 分片 writer 位在源
+N3 域表静态（批次⑦）：评审 §2 两张封闭表+§2.1 3009 冻结保留集 ↔ protocol/domains.py
+    （⑤ 的运行时对偶；registry/domains 均 stdlib 纯模块，零第三方依赖不变）
+零第三方依赖：python tools/check_diagram_matrix_parity.py；exit 0=绿 1=红。
 """
 
 from __future__ import annotations
@@ -23,9 +29,27 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from harness.protocol.domains import (  # noqa: E402
+    DOMAINS as RUNTIME_DOMAINS,
+)
+from harness.protocol.domains import (  # noqa: E402
+    EVENT_JUDGEMENTS,
+    FREEZE_RETAINED_LETTERS,
+    PERMISSION_LETTERS,
+)
+from harness.protocol.registry import (  # noqa: E402
+    EN_ALIASES,
+    EVENT_TYPES,
+    EVENT_TYPES_BY_CODE_STR,
+)
+
 DOCS = ROOT / "docs" / "整理" / "新"
 MD = DOCS / "梳理评审与细化-2026-11-26.md"
 SIDECAR = DOCS / "评审事件表.sidecar.json"
+COMMIT_SERVICE_PY = ROOT / "src" / "harness" / "versioning" / "commit_service.py"
+DECISION_PY = ROOT / "src" / "harness" / "protocol" / "decision.py"
 DESIGN_DOCS = [
     DOCS / "架构初步设计-2026-11-27.md",
     DOCS / "架构二次设计-2026-11-28.md",
@@ -236,6 +260,102 @@ for doc in DESIGN_DOCS:
         fail.append(f"N4 {doc.name} 五词枚举与侧车派生集不一致")
         ok_n4 = False
 print(f'{"PASS" if ok_n4 else "FAIL"} N4 生成型五词派生={gen_side} 幽灵码扫描（四设计文）')
+
+# ---- N1 锚点一致（二次 §2.5 trailer 五键 ↔ 代码；锚定前重放——提交四臂的静态对偶）----
+design2 = DESIGN_DOCS[1].read_text(encoding="utf-8")
+i_n1 = design2.index("trailer 键（")
+n1_win = design2[i_n1:design2.index("旧预留键", i_n1)]
+n1_doc: set[str] = set()
+for seg in re.findall(r"`([^`]+)`", n1_win):
+    for tok in seg.split("/"):
+        tok = tok.strip()
+        if re.fullmatch(r"[A-Z][A-Za-z]*(?:-[A-Za-z]+)+|Reversible", tok):
+            n1_doc.add(tok)
+commit_src = COMMIT_SERVICE_PY.read_text(encoding="utf-8")
+n1_code = set(re.findall(r'^TRAILER_\w+ = "([^"]+)"', commit_src, re.M))
+replay_at = commit_src.find("self._replay_service.replay()")
+anchor_at = commit_src.find("trailers = {")
+replay_first = 0 <= replay_at < anchor_at
+arms_ok = all(w in commit_src for w in ("id_conflicts", "chain_breaks", "torn_tails"))
+no_hash = "commit_hash" not in commit_src[anchor_at:commit_src.index("}", anchor_at)]
+ok_n1 = n1_doc == n1_code and len(n1_code) == 5 and replay_first and arms_ok and no_hash
+if not ok_n1:
+    fail.append(f"N1 锚点一致 五键设计={sorted(n1_doc)} 代码={sorted(n1_code)} "
+                f"重放先于锚点={replay_first} 四臂臂位={arms_ok} 不引hash={no_hash}")
+print(f'{"PASS" if ok_n1 else "FAIL"} N1 锚点一致 trailer五键={len(n1_code)} '
+      f'重放先行={"OK" if replay_first else "缺"} 四臂臂位={"OK" if arms_ok else "缺"} '
+      f'不引hash={"OK" if no_hash else "缺"}')
+
+# ---- N2 审计白名单（评审编排列 ● 侧车↔registry ∪ A7 三例外 ↔ decision 源）----
+side_orch = {EN_ALIASES.get(w["en"], w["en"])
+             for w in side if w["attribution"]["orchestrator"] == "●"}
+reg_orch = {spec.en for spec in EVENT_TYPES.values()
+            if spec.attribution["orchestrator"] == "●"}
+decision_src = DECISION_PY.read_text(encoding="utf-8")
+m_n2 = re.search(r"_AUDIT_ACTOR_ROUTED[^=]*=\s*\(([\s\S]*?)\)", decision_src)
+actor_routed: set[str] = set(re.findall(r'"([^"]+)"', m_n2.group(1))) if m_n2 else set()
+code_by_en = {spec.en: code for code, spec in EVENT_TYPES_BY_CODE_STR.items()}
+actor_codes = {code_by_en[en] for en in actor_routed if en in code_by_en}
+writer_ids_ok = ('SYSTEM_WRITER_ID = "orchestrator"' in decision_src
+                 and 'AUDIT_WRITER_ID = "_audit"' in decision_src)
+ok_n2 = (side_orch == reg_orch and len(reg_orch) == 24 and not actor_routed & reg_orch
+         and actor_codes == {"3001", "3002", "3003"}
+         and len(reg_orch | actor_routed) == 27 and writer_ids_ok)
+if not ok_n2:
+    fail.append(f"N2 审计白名单 侧车●={len(side_orch)} registry●={len(reg_orch)} "
+                f"三例外={sorted(actor_routed)}→{sorted(actor_codes)} "
+                f"并集={len(reg_orch | actor_routed)} "
+                f"分片writer位={'OK' if writer_ids_ok else '缺'}")
+print(f'{"PASS" if ok_n2 else "FAIL"} N2 审计白名单 编排●={len(reg_orch)} '
+      f'A7三例外码位={sorted(actor_codes)} 白名单=27 '
+      f'分片writer位={"OK" if writer_ids_ok else "缺"}')
+
+# ---- N3 域表静态（评审 §2 两张封闭表+§2.1 冻结保留集 ↔ protocol/domains.py）----
+sec_letters = s.split("**权限字母（封闭集")[1].split("**候选字母裁定")[0]
+letters_doc: set[str] = set()
+for line in sec_letters.splitlines():
+    if not line.strip().startswith("|"):
+        continue
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if (len(cells) >= 4 and re.fullmatch(r"[A-Za-z]", cells[0])
+            and re.fullmatch(r"[A-Za-z]", cells[3])):
+        letters_doc |= {cells[0], cells[3]}
+sec_doms = s.split("**域名封闭集**")[1].split("**角色域表**")[0]
+doms_doc: set[str] = set()
+for line in sec_doms.splitlines():
+    if not line.strip().startswith("|"):
+        continue
+    first = line.strip().strip("|").split("|")[0]
+    for tok in first.split("/"):
+        if re.fullmatch(r"[a-z]+(?::[a-z]+)?", tok.strip()):
+            doms_doc.add(tok.strip())
+freeze_doc: set[str] = set()
+for line in s.splitlines():
+    if not line.startswith("| 3009 |"):
+        continue
+    m_frz = re.search(r"保留\s*([a-z])\s*[,，、]\s*([a-z])", line)
+    if m_frz:
+        freeze_doc = {m_frz.group(1), m_frz.group(2)}
+        break
+judgements_bad = sorted(
+    f"{word}->{letter}@{dom}" for word, (letter, dom) in EVENT_JUDGEMENTS.items()
+    if letter not in PERMISSION_LETTERS or dom not in RUNTIME_DOMAINS
+)
+ok_n3 = (letters_doc == set(PERMISSION_LETTERS) == ALPHABET
+         and doms_doc == set(RUNTIME_DOMAINS)
+         and {d.split(":")[0] for d in doms_doc} == DOMAINS
+         and freeze_doc == set(FREEZE_RETAINED_LETTERS)
+         and not judgements_bad)
+if not ok_n3:
+    fail.append(f"N3 域表静态 字母文={sorted(letters_doc)} "
+                f"代码={sorted(PERMISSION_LETTERS)} 域文={sorted(doms_doc)} "
+                f"代码={sorted(RUNTIME_DOMAINS)} "
+                f"冻结保留文={sorted(freeze_doc)} "
+                f"代码={sorted(FREEZE_RETAINED_LETTERS)} "
+                f"判定映射越界={judgements_bad}")
+print(f'{"PASS" if ok_n3 else "FAIL"} N3 域表静态 字母={len(letters_doc)} '
+      f'域={len(doms_doc)} 冻结保留={"".join(sorted(freeze_doc))} '
+      f'判定映射封闭={"OK" if not judgements_bad else "越界"}')
 
 print("blocks=", len(re.findall(r"```mermaid\n([\s\S]*?)```", s)))
 if fail:
