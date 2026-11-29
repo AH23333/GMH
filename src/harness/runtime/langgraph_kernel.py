@@ -35,6 +35,7 @@ class LoopState(TypedDict):
     model_name: str
     prompt_version: str
     instruction: dict[str, JSONValue] | None
+    message: str | None
 
 
 def new_checkpointer() -> InMemorySaver:

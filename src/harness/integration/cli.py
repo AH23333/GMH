@@ -32,6 +32,7 @@ from harness.bootstrap import (
     DEFAULT_WRITER,
     App,
     PolicyRejected,
+    admit_message,
     bootstrap,
     commit_and_record,
     config_set,
@@ -123,6 +124,17 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         choices=SLIDER_LEVELS,
         help="P24 滑轨档位：gatekeeper=产线三结果词挂起 / manual=全量挂起（缺省 auto 关闸）",
+    )
+    msg_mx = run.add_mutually_exclusive_group()
+    msg_mx.add_argument(
+        "--message",
+        default=None,
+        help="对话流①用户消息（回合间到达，经装配 0002 引用入账——批次⑤b）",
+    )
+    msg_mx.add_argument(
+        "--message-file",
+        default=None,
+        help="消息文件路径（与 --message 二选一；长文本入口）",
     )
     commit = sub.add_parser("commit", help="语义边界 commit（trailer 锚点 (seq, uuid_v7)，P14）")
     commit.add_argument("path", nargs="?", default=".")
@@ -250,7 +262,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     if command == "run":
         return _cmd_run(
             args.path, args.budget, args.model, args.api_key, args.credentials, args.writer,
-            args.slider,
+            args.slider, args.message, args.message_file,
         )
     if command == "commit":
         return _cmd_commit(args.path, args.message)
@@ -382,7 +394,17 @@ def _cmd_run(
     credentials: str | None,
     writer: str | None = None,
     slider: str | None = None,
+    message: str | None = None,
+    message_file: str | None = None,
 ) -> int:
+    if message is not None and message_file is not None:
+        msg = "消息入口二选一：--message 或 --message-file"
+        raise ValueError(msg)
+    if message_file is not None:
+        message = Path(message_file).read_text(encoding="utf-8")
+    if message is not None and not message:
+        msg = "对话流消息不得为空（fail-closed）"
+        raise ValueError(msg)
     env_key = os.environ.get("BAILU_API_KEY") or None
     if credentials is not None:
         if api_key is not None or env_key:
@@ -411,6 +433,8 @@ def _cmd_run(
                 takeover_session,
             )
         session = new_session(app, slider=slider)
+        if message is not None:
+            admit_message(app, session, message)  # 0001 路由判定（自路由）
         work_dir = Path(tempfile.mkdtemp(prefix="harness-run-"))
         factory_kwargs: dict[str, object] = {
             "work_dir": work_dir,
@@ -420,7 +444,7 @@ def _cmd_run(
         if model_name is not None:
             factory_kwargs["model_name"] = model_name
         with make_agent_runtime(app, **factory_kwargs) as runtime:  # type: ignore[arg-type]
-            outcome = runtime.loop.run_turn(budget, session)
+            outcome = runtime.loop.run_turn(budget, session, message=message)
     finally:
         lock.release()
     print(

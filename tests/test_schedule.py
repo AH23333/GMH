@@ -279,7 +279,9 @@ class TestPlanDue:
 
 class _FakeRuntime:
     def __init__(self) -> None:
-        self.loop = SimpleNamespace(run_turn=lambda budget, session: _FakeOutcome())
+        self.loop = SimpleNamespace(
+            run_turn=lambda budget, session, message=None: _FakeOutcome()
+        )
 
     def __enter__(self) -> "_FakeRuntime":
         return self

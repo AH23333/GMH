@@ -5,11 +5,14 @@
   （text 对象，对象先于引用）→ ViewBuilder 构造 + persist_view 先落盘
   （P5/A3）→ assemble_select 事件经 checked 路径落盘（0002 确定型，
   决策先于模型调用，P1）→ 返回 (ViewObject, input_hash)；
-- 装配策略 v0（版本化进 ViewObject.assemble_policy_version 与事件 payload）：
+- 装配策略 v1（版本化进 ViewObject.assemble_policy_version 与事件 payload）：
   候选 = 全序事件排除 AUDIT_EVENT_TYPES（审计噪声不进上下文）；筛选 =
   尾优先（最新事件先入选）+ 塞满即停（skip-and-stop 不回头）；渲染 =
   `event_type#seq@writer: intent | decision` 单行摘要（payload 可能超长，
-  一律不进渲染，走对象引用的事件自身语义由重放承载）；
+  一律不进渲染，走对象引用的事件自身语义由重放承载）；v1 增（批次⑤b
+  对话流①）：message 入参非 None 时消息行 `[user] <text>` 置视图尾
+  （最新位）、必进（超预算 ValueError 不截断）、事件以余量尾优先填充、
+  消息行经 EWS.persist_content 过 Redactor 入库（LF-01 同路径）；
 - budget_chars 为正文字符预算：Σ(选中条目估算) ≤ budget；预算装不下
   最新一条 → 空引用列表（合法视图：模型只见 envelope）；
 - 确定性：同事件流 + 同预算 + 同配置 → 同 input_hash（A/B 证人看护）；
@@ -34,7 +37,7 @@ from harness.versioning.event_write_service import EventWriteService
 from harness.versioning.query_service import QueryService
 
 #: 装配策略版本（策略改动必须换版本串，使 G3/G4 数字同尺可比）
-ASSEMBLE_POLICY_VERSION = "assemble-v0-tail-2026-11-26"
+ASSEMBLE_POLICY_VERSION = "assemble-v1-message-2026-11-29"
 
 #: v0 默认：无工具定义 / 无 prompt 模板（裸装配；L5 切片接线时换真值）
 DEFAULT_TOOLS_HASH = sha256_hex(b"")
@@ -73,18 +76,43 @@ class AssembleService:
         self._estimator = token_estimator
         self._ews = ews
 
-    def assemble(self, budget_chars: int, session: SessionContext) -> AssembleResult:
-        """预算装配：候选 → 筛选 → 渲染入对象 → 视图落盘 → 决策落盘。"""
+    def assemble(
+        self,
+        budget_chars: int,
+        session: SessionContext,
+        message: str | None = None,
+    ) -> AssembleResult:
+        """预算装配：候选 → 筛选 → 渲染入对象 → 视图落盘 → 决策落盘。
+
+        策略 v1（对话流①，批次⑤b）：message 非 None 时消息行
+        `[user] <text>` 置视图尾（最新位——用户消息回合间到达，评审
+        §4 三流①）；消息行必进（对话流一等入口，超预算 ValueError
+        不截断不静默丢弃）；事件以余量尾优先填充；消息行经
+        EWS.persist_content 入库（写路径过 Redactor，LF-01 同路径）。
+        """
         if budget_chars < 0:
             msg = f"budget_chars 不得为负: {budget_chars}"
+            raise ValueError(msg)
+        if message is not None and not message:
+            msg = "对话流消息不得为空（fail-closed）"
             raise ValueError(msg)
         excluded_codes = tuple(  # A 线 wire=编号串：排除集按注册表解析为同命名空间
             resolve_event_type(t).code_str for t in AUDIT_EVENT_TYPES
         )
         candidates = self._query.events_excluding_types(excluded_codes)
+        message_line: str | None = None
+        used = 0
+        if message is not None:
+            message_line = f"[user] {message}"
+            used = self._estimator.estimate_chars(message_line)
+            if used > budget_chars:
+                msg = (
+                    f"消息行估算 {used} 超预算 {budget_chars}"
+                    "（对话流一等入口不截断，fail-closed）"
+                )
+                raise ValueError(msg)
         picked: list[Event] = []
         texts: list[str] = []
-        used = 0
         for event in reversed(candidates):  # 尾优先：最新事件先入选
             text = render_event(event)
             cost = self._estimator.estimate_chars(text)
@@ -99,6 +127,11 @@ class AssembleService:
         for text in texts:
             ref = self._content.put(text.encode("utf-8"), "text")
             refs.append(ref)
+        if message_line is not None:
+            message_ref = self._ews.persist_content(
+                message_line.encode("utf-8"), "text", session
+            )
+            refs.append(message_ref)  # 视图尾=最新位（对话流到达语义）
         vo, input_hash = self._view_builder.build_and_persist(
             refs=refs,
             tools_hash=DEFAULT_TOOLS_HASH,

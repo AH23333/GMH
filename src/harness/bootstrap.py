@@ -34,7 +34,7 @@ from harness.governance.pdp import RuleBasedPDP
 from harness.governance.pep import PEP
 from harness.governance.router import Router
 from harness.product.signal_projector import SignalProjector
-from harness.protocol.canonical import JSONValue
+from harness.protocol.canonical import JSONValue, sha256_hex
 from harness.protocol.decision import AUDIT_EVENT_TYPES
 from harness.protocol.event import Event, EventDraft
 from harness.protocol.receipt import Receipt
@@ -670,6 +670,23 @@ def resume_suspended(
     )
     replay_draft = draft.model_copy(update={"approval_ref": ref})
     return app.ews.append(replay_draft, session)
+
+
+def admit_message(app: App, session: SessionContext, message: str) -> str:
+    """批次⑤b 对话流①准入：输入归属路由判定（0001，评审 §3 0001 行）。
+
+    - 键=消息 sha256 前 16 hex（确定性；阶段 0 fnmatch 键形态由调用方
+      约定——DM-07 挂位：规则 DSL 触发后按新协议定义，不臆造）；
+    - 规则=空表+default=装配 writer（H-H2 阶段 0 自路由）；
+    - 返回目标 writer：阶段 0 仅账面（自路由=当前会话 writer），不转发；
+      「自动生产者完整收口随输入面批次」（四次矩阵 router 行）的
+      生产调用面即此——Router.decide 自此有生产触发源。
+    """
+    if not message:
+        msg = "对话流消息不得为空（fail-closed）"
+        raise ValueError(msg)
+    key = sha256_hex(message.encode("utf-8"))[:16]
+    return app.router.decide(key, session)
 
 
 def make_orchestrator(app: App, session: SessionContext) -> GovOrchestrator:

@@ -92,6 +92,7 @@ class TestGraphBuild:
             "model_name",
             "prompt_version",
             "instruction",
+            "message",
         }
 
 

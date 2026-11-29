@@ -119,9 +119,16 @@ class AgentLoop:
     # --- 回合入口（CLI 调用面）---
 
     def run_turn(
-        self, budget_chars: int, session: SessionContext
+        self,
+        budget_chars: int,
+        session: SessionContext,
+        message: str | None = None,
     ) -> TurnOutcome:
-        """一回合：经 langgraph 图驱动（每回合新 checkpointer，P17 仅缓存）。"""
+        """一回合：经 langgraph 图驱动（每回合新 checkpointer，P17 仅缓存）。
+
+        message（批次⑤b 对话流①）：用户消息回合间到达，经装配 0002
+        引用入账（先于模型调用，评审 §4 三流①；「0002 承载」）。
+        """
         graph = build_graph(self, session)
         initial: LoopState = {
             "budget_chars": budget_chars,
@@ -131,6 +138,7 @@ class AgentLoop:
             "model_name": "",
             "prompt_version": "",
             "instruction": None,
+            "message": message,
         }
         final = graph.invoke(
             dict(initial),
@@ -147,9 +155,18 @@ class AgentLoop:
     def step_assemble(
         self, state: dict[str, Any], session: SessionContext
     ) -> dict[str, Any]:
-        """装配节点：预算装配（assemble_select 先落盘，P1）。"""
+        """装配节点：预算装配（assemble_select 先落盘，P1）。
+
+        对话流①消息（v1 策略）随装配入视图（消息行置尾、必进、
+        LF-01 过 Redactor）——「回合间到达=常规输入（0002 承载）」。
+        """
+        message = state.get("message")
         try:
-            result = self._assemble.assemble(int(state["budget_chars"]), session)
+            result = self._assemble.assemble(
+                int(state["budget_chars"]),
+                session,
+                message=message if isinstance(message, str) else None,
+            )
         except PolicyRejected as error:
             raise self._fuse_or_reraise(error) from error
         return {"input_hash": result.input_hash}
