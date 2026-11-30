@@ -8,3 +8,5 @@ dist/
 *.egg-info/
 # dogfood 内容仓整体忽略（P13：与根仓 git init 两次，故障域分离）
 .context/
+# VRP 静态分析管道产物（facts.db 等，可随时 vrp run 重建）
+.vrp/
