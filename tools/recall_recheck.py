@@ -150,6 +150,15 @@ CHECKS = [
                      for k in ('already', 'first_wins', '首裁', 'conflicts_in')
                      ) and 'IdConflict' not in rd(S, 'versioning', 'replay_service.py')
      .split('def _resolution_map')[1][:760]),
+    ('M-01', 'git 子进程仍裸名 PATH 解析（B607 信任链）',
+     lambda: '["git"' in rd(S, 'substrate', 'git_port.py')
+     and 'shutil.which' not in rd(S, 'substrate', 'git_port.py')),
+    ('M-02', 'cli run 渲染路仍有生产 assert',
+     lambda: re.search(r'assert output_hash is not None',
+                       rd(S, 'integration', 'cli.py')) is not None),
+    ('M-03', 'release unlink 仍宽型 pass',
+     lambda: re.search(r'except OSError:\s*\n\s*pass',
+                       rd(S, 'runtime', 'session_runtime.py')) is not None),
 ]
 
 
